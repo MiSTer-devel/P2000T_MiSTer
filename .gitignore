@@ -1,0 +1,30 @@
+# third-party material kept locally only
+refs/
+software/
+# Quartus output
+db/
+incremental_db/
+output_files/
+greybox_tmp/
+simulation/
+*.qws
+*.rpt
+*.summary
+*.smsg
+*.done
+*.jdi
+*.pin
+*.sof
+*.qdf
+*.sld
+build_id.v
+c5_pin_model_dump.txt
+PLLJ_PLLSPE_INFO.txt
+build.out
+# releases (RBFs) and hardware test captures
+releases/
+# simulator build and run output
+verilator/obj*/
+verilator/out*/
+verilator/tests/out/
+.DS_Store

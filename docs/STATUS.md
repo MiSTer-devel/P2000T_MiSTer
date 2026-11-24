@@ -1,0 +1,104 @@
+# P2000T core status
+
+## 2026-11-24: Eject tape, overlay fixes (build 6, mister126)
+
+- New OSD button Machine > Eject tape (status bit 7): the deck reports no
+  cassette until the next mount. BASIC loads the tape by itself at every
+  reset (the ROM rewinds it), so a reset with Centipede still in the deck
+  starts Centipede again; after Eject tape, Apply and reset stops at the
+  BASIC `Ok` prompt with no tape activity. Checked on hardware and in the
+  regression (`reset_reload`, `eject`).
+- "Tape ejected" info: Main shows no info while the OSD menu is open, and
+  the button is pressed in the menu, so build 4 never showed it. The core
+  now holds it until `OSD_STATUS` has been low for 0.5 s; shown on hardware.
+- Tape overlay: elapsed time and bar now follow the tape position both
+  ways (MDCR `sec_back`, overlay `bcd_untick` and bar step-down). Build 4
+  read `0:52/ 0:18` after a reset reload; build 6 counts down during
+  BASIC's rewind (0:12 -> 0:04 -> 0:00, bar shrinking) and the reload
+  shows normal times. Regression `tape_back` checks 0:01 and bar 5/64 after
+  BASIC's partial rewind during the first load.
+- Quartus build 6: 0 errors, core clock setup +3.533 ns, worst slack
+  +0.243 ns. `releases/P2000T_20261124c.rbf` (build 4 kept as
+  `P2000T_20261124.rbf`).
+- `~/dev2/P2000T_boot_roms.zip`: games/P2000T/boot0.rom (monitor,
+  CRC 650784a3) and boot1.rom (BASIC NL 1.1, CRC 9d9d38f9), as on mister126.
+
+## 2026-11-23: first hardware test (mister126, build 3)
+
+Driven with misterkvms-cli (HDMI capture) and MGL files over ssh.
+
+- Boot: BASIC-NL 1.1, 14966 bytes vrij (16 KB); OSD Memory 32 KB + Apply and
+  reset -> 31350. OSD, file browser, Tape overlay (`TAPE > 0:23/0:53 x6`) and
+  the `TYPE CLOAD` hint all work.
+- Keyboard: build 2 lost a release when a key was pressed twice quickly
+  (KVM typing: 30 ms hold, 50 ms apart): `print "hello"` gave
+  `helLLlllll...` with `l` stuck. The keyboard now queues PS/2 events and
+  applies them in order (Shift stable 40 ms before a key, key down >= 40 ms,
+  up >= 30 ms after a release); new regression test `paste_fast`. On the
+  hardware `print "hello";12*3` -> `hello 36` and a FOR loop program typed at
+  KVM speed lists and runs.
+- Tapes: all 90 local MAME `p2000_cass` tapes loaded at power-on (MGL, 6x,
+  22 s): 86 reach their title or first prompt, 4 stop with "Out of memory"
+  at 16 KB (rijsim, snorkel, spcmis, toernooi; rijsim checked at 32 KB:
+  loads with CLOAD and runs). Pac-Man played: setup questions, title screen,
+  maze (mosaics, colours, double height).
+- Cartridges (p2000t/software, 54 images through the Cartridge slot, MGL):
+  all real slot-1 cartridges start: BASIC NL 1.0/1.1/1.1A2, Extended BASIC
+  EN, JWS BASIC, the Text/WordProcessor/Tekst/Text2000 editors, Viewdata
+  Editor, Hotel Informatie-Systeem, assembler 5.6/5.9, Zemon, Forth, Flexbase,
+  Familiegeheugen 2-4, ECOL, EPROM programmer, Maintenance 1/2, the games
+  (Ghosthunt, Monkey Kong, Tetris, Multipede, Doolhof, Space Fight, Lazy Bug,
+  Brick-Wall). Disk-based ones stop with their own message (Basic-24 "DISK
+  BASIC LOAD ERROR", UCSD Pascal, NeboCalc, CP/M, MCP/M "CALL SERVICE"),
+  Fraxxon asks for 32 KB. Nine images without the 5Eh/58h signature (floppy
+  system tracks, PDOS, GOS, Seeters, Miniware) leave the monitor's
+  "PHILIPS MICROCOMPUTER P2000" screen, as expected.
+- Audio (HDMI recording): BASIC `PRINT CHR$(7)` beeps; silence otherwise.
+- Contact sheets: `docs/hw_20261123/`.
+- Quartus build 3: 0 errors, setup +3.807 ns, hold +0.242 ns.
+
+## 2026-11-23: first version (simulation + Quartus build, no hardware test yet)
+
+### Verilator regression (`make -C verilator test`)
+
+| test | result |
+|---|---|
+| boot (16 KB) | "PHILIPS CASSETTE BASIC Versie 1.1 NL", 14966 bytes vrij |
+| mem32 | 31350 bytes vrij (= 14966 + 16384) |
+| print (matrix) | `PRINT 12*3` -> 36 |
+| paste (PS/2, PC layout) | `print "a=";7+8` -> `a= 15` (Shift overrides for `"`, `=`, `+`) |
+| tape_1x | Pac-Man (MAME `pacman`), CLOAD: 5 blocks, ~12 s of tape, "Hoeveel spookjes?" |
+| tape_6x | the same at 6x, loaded by BASIC at power-on |
+
+### Tape sweep: MAME `p2000_cass` (the 90 sets kohinoor-zipprups present locally)
+
+`tools/sweep.sh out/sweep_mame 700 12 software/mame_cass/*.zip`: each tape in
+the deck at power-on (BASIC loads the first program by itself), 32 KB, Tape
+speed 6x, 700 frames (14 s). All 90 images valid; all 90 reach their title,
+menu or instruction screen. Contact sheet: `docs/sweep_mame_20261123.png`.
+Not checked: the other 73 MAME sets (not in the local copy) and the 394 tapes
+of p2000t/software (`software/downloads/p2000t_software/cassettes`), game
+play beyond the first screen, multi-file tapes that load a second program.
+
+### Quartus 17.0 (misterubuntu, build 2)
+
+0 errors; core clock 60 MHz setup +3.013 ns, hold +0.250 ns; 10,741 ALMs
+(26 %), 243 RAM blocks (44 %). `releases/P2000T_20261123.rbf`.
+
+### Fixed during bring-up
+
+- MDCR: after a rewind the deck kept its cell timer, so forward from BOT read
+  BET for up to 168 us and the monitor took it as end of tape. The first step
+  now comes at once when the motor starts.
+- Keyboard: the monitor's keyscan decodes the key rows before reading the
+  Shift row, so a key and its Shift arriving in the same 20 ms scan type twice
+  (`pPrRiInNtT`). The keyboard module delays each key 40 ms after the Shift it
+  needs; the harness presses Shift 2 frames early.
+
+### To do
+
+- Hardware: 15 kHz analogue output, tape audio, aspect check.
+- Tape saving (CSAVE): WDA/WDC decoding into the image, an `S` slot to write
+  the .cas back.
+- Sweep the p2000t/software corpus; check games that need 40/80 KB.
+- CPU/video collision glitches (cosmetic), P2000M (80 columns), printer.

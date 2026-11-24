@@ -1,0 +1,7 @@
+`verilator_config
+lint_off -rule WIDTH
+lint_off -rule UNUSED
+lint_off -rule CASEINCOMPLETE
+lint_off -rule PINMISSING
+lint_off -rule UNOPTFLAT
+lint_off -rule MULTIDRIVEN

@@ -1,0 +1,14 @@
+# Philips P2000T: machine (rtl/p2000t.sv), SAA5050 + video, MDCR, keyboard, t80sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/t80sv/t80sv_all.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000_clocks.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/saa5050.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000_video.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000_mdcr.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000_keyboard.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000t.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000_tape_overlay.sv
+set_global_assignment -name SEARCH_PATH rtl
+set_global_assignment -name QIP_FILE rtl/pll.qip
+set_global_assignment -name QIP_FILE sys/sys.qip
+set_global_assignment -name SDC_FILE P2000T.sdc
+set_global_assignment -name SYSTEMVERILOG_FILE P2000T.sv

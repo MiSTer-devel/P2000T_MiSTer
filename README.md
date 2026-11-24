@@ -1,0 +1,135 @@
+# Philips P2000T for MiSTer
+
+The Philips P2000T (1980): a Dutch Z80 home computer with a Mullard SAA5050
+teletext display (40 x 24, 8 colours, mosaic graphics, double height,
+flashing), a built-in mini-cassette drive (MDCR) and a cartridge slot that
+holds BASIC. As far as we could find, no FPGA version of it existed before
+this core (`refs/fpga/README.md`).
+
+Status: tested on a MiSTer (HDMI): BASIC, OSD, keyboard, tape loading
+(normal and 6x turbo; all 90 local MAME tapes reach their first screen),
+the tape overlay. Same behaviour in the Verilator simulator.
+
+## Files
+
+Put these in `games/P2000T/`:
+
+| File | What | CRC32 |
+|---|---|---|
+| `boot0.rom` (or `boot.rom`) | monitor ROM, 4 KB (MAME `p2000.rom`) | 650784a3 |
+| `boot1.rom` | the cartridge in slot 1: BASIC-NL 1.1, 16 KB (MAME `basic.rom`) | 9d9d38f9 |
+
+`boot.rom` may also be the two joined (20 KB: `cat p2000.rom basic.rom >
+boot.rom`). Without a cartridge the monitor waits for a tape.
+
+## OSD
+
+| Row | Page | Values | Notes |
+|---|---|---|---|
+| Tape | top | `.cas` | the MDCR; every mount starts rewound |
+| Cartridge | top | `.bin`/`.rom` | slot 1 (1000-4FFF); resets the machine |
+| Load ROM | top | `.rom`/`.bin` | monitor (4 KB) or monitor + cartridge (20 KB); resets |
+| Memory | top | 16 KB, 32 KB, 40 KB, 80 KB | 6000-9FFF; + A000-DFFF; + E000-FFFF; + six 8 KB banks at E000 (`OUT (94h),n`) |
+| Tape speed | P1 Machine | 6x, Normal | CPU and tape 6x while the motor runs; taken at each motor start |
+| Rewind tape | P1 Machine | button | |
+| Eject tape | P1 Machine | button | empties the deck until the next mount, so a reset gives plain BASIC |
+| Aspect ratio, Scale, Scandoubler Fx | P2 Video | standard | |
+| Tape overlay | P2 Video | On, Off | status bar while the deck moves, `TYPE CLOAD ↵` while a fresh tape waits |
+| Keyboard | P3 Input | PC (US), Positional | see below |
+| Tape audio | P4 Audio | Off, On | the tape's read clock while the deck moves |
+
+Memory waits for **Apply and reset**; the others act at once.
+
+## Loading a tape
+
+Mount the `.cas` and type `CLOAD` ↵ in BASIC; the program starts by itself.
+BASIC also loads the first program on the tape by itself at power-on, so
+mounting a tape and pressing Apply and reset works too. It also means a
+reset with a tape in the deck loads the game again: use Eject tape first to
+get back to the BASIC prompt. Some programs need
+more than 16 KB: set Memory to 32 KB.
+
+`.cas` is the M2000 / MAME format: 1280 bytes per tape block (a 256-byte area
+with the 32-byte block header at 30h, then 1024 data bytes). The core rebuilds
+the real tape from it (gaps, marks, phase-encoded bits at 168 µs, checksums)
+and the monitor ROM reads it with its own routines, as on the real machine.
+Up to 64 KB (51 blocks; the largest tape in the p2000t/software collection
+is 43). Saving (`CSAVE`) is not supported yet: the cassette reads as
+write-protected.
+
+## Keyboard
+
+- **PC (US)**: keys type what is printed on a US keyboard; symbols the P2000
+  keeps elsewhere are sent with the right P2000 Shift (`"` = Shift+2, `=` =
+  Shift+0, `+` = Shift+;, `*` = Shift+:, `^` = Shift+@). `_ { } | ~ \` have no
+  P2000 key. `[` = the ¼ ¾ key, `]` = the →← key, `` ` `` = the < > key.
+- **Positional**: by position, as MAME maps it.
+- Both: Esc = CODE, End = CLRLN, Caps Lock = SHIFT LOCK, the numeric keypad
+  (keypad Enter = keypad `,`, keypad `.` = `00`).
+
+The monitor reads the Shift row after the key rows, so a key that arrives
+together with its Shift would type twice. The core queues key events and
+applies them in order: a key goes down 40 ms after the Shift it needs is
+stable, stays down at least 40 ms and is followed by 30 ms with no key, so
+fast typing (or pasting through a KVM) is neither doubled nor lost.
+
+## Video
+
+PAL, 50 Hz non-interlaced (the real P2000T only uses odd fields), 313 lines,
+text at character times 15-54 and lines 49-288 (Field Support Manual
+p3-11/3-12). The picture is 480 x 240 at 12 MHz (SAA5050 half-dots, for
+character rounding). Original aspect 59:48 (480 × 7.375/12 = 295 square
+pixels : 240). On HDMI, leave Scandoubler Fx at None for the largest integer
+scale. A byte with bit 7 set is shown inverted (the cursor). Port 30h is the
+scroll register (first column, bit 7 blanks the display).
+
+## How it is built
+
+| Part | File | Source of truth |
+|---|---|---|
+| Z80 | `rtl/t80sv/` | ColecoAdam_MiSTer's t80sv (SVI-328 CPU test bench fixes) |
+| machine, memory map, I/O | `rtl/p2000t.sv` | Field Support Manual, T&M Reference Manual, MAME `p2000t.cpp` |
+| SAA5050 | `rtl/saa5050.sv` | new; behaviour from MAME `saa5050.cpp`; font = MAME's verified dump (CRC 201490f3) |
+| display timing | `rtl/p2000_video.sv` | Field Support Manual (SAA5020 timing chain) |
+| MDCR | `rtl/p2000_mdcr.sv` | MAME `p2000t_cas.cpp` / `mdcr.cpp`, monitor `Cassette.asm` |
+| keyboard | `rtl/p2000_keyboard.sv` | MAME KEY.0-9 |
+| tape overlay | `rtl/p2000_tape_overlay.sv` | VG5000 / SVI-328 cores |
+
+The 20 ms interrupt: the SAA5020's DEW window sets a latch while port 10h
+bit 6 (KBIEN) is 1; writing KBIEN = 0 clears it (the monitor's keyscan at
+0038h does 00 then 40h). IM 1. There is no CTC, so the monitor's `initkey`
+test stays in IM 1.
+
+Not modelled: the black glitches the real video shows when the CPU and the
+display fetch collide; the P2000M (80 columns); printer, serial, floppy.
+
+## Simulator
+
+`verilator/`: `make`, then for example
+
+```sh
+./obj_dir/Vp2000t_sim --rom ../software/roms/p2000.rom --cart ../software/roms/basic.rom \
+   --mem 32 --turbo --tape game.cas --frames 600 --png out/game.png --text-end
+./obj_dir/Vp2000t_sim ... --type 'PRINT 12*3\n@200'      # into the matrix
+./obj_dir/Vp2000t_sim ... --paste 'print "a=";7+8\n@220'  # through the PS/2 keyboard module
+```
+
+`--help` lists everything (Z80 trace in MAME tracelog format, VCD, I/O log,
+beeper WAV, memory peeks). `make test` runs the regression
+(`tests/run_tests.sh`); `tools/sweep.sh` boots a list of tapes and keeps the
+last screen of each.
+
+## Build
+
+Quartus 17.0 Lite: `quartus_sh --flow compile P2000T`. `sys/` is
+Template_MiSTer d6324f2 (2026-11-20), unmodified.
+
+## Credits
+
+- MAME p2000t driver (Paul Daniels), MDCR device (Erwin Jansen), cassette
+  format (Curt Coder), SAA5050 device (Curt Coder): the behavioural reference.
+- p2000t/documentation (scans of the Philips manuals, the commented monitor
+  disassembly), p2000t/software, p2000t/M2000 (Marcel de Kogel's M2000).
+- Ivo Filot's P2000T hardware projects and MMulator's documentation.
+- t80sv: T80 (Daniel Wallner and others), SystemVerilog port from the SVI-328
+  / ColecoAdam cores.
