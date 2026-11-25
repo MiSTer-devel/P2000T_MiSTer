@@ -1,5 +1,32 @@
 # P2000T core status
 
+## 2026-11-24: hardware tape sweep, HDMI modes, tester build (build 7)
+
+- Build 7 = commit fcac90c (same RTL as build 6): 0 errors, core clock
+  setup +3.533 ns. `releases/P2000T_20261124_b7.rbf`; tester zip
+  `~/dev2/P2000T_tester_20261124.zip` (3.7 MB, RBF SHA-256 257eb643...).
+- Tape sweep on mister126 (`tools/hw_sweep.sh`: MGL per tape, power-on
+  autoload at 6x, MiSTer's own screenshot + tesseract) over the 394
+  p2000t/software tapes. Result per tape: `docs/hw_20261124/tape_sweep.txt`.
+  350 reach their title/menu/prompt at 16 KB, 40 more at 32 KB, 2 at
+  80 KB (RDOS 3.1 RAM disk, Diag-Computrol). Staafdiagrammen stays blank
+  (same in the sim); Diskzoeker needs the JWS disk interface. Disk,
+  modem and printer tools stop with their own messages. No garbled video.
+- At 16 KB 26 programs say "Out of memory", but loaders that CLOAD a
+  second file above 16 KB (e.g. JWS Autorun, The Shining, Muziekprogramma,
+  Print 2000, Assembler Monitor) loop silently: load, rewind, load...
+  Same in the sim (Autorun at 16 KB loops, at 32 KB shows its menu), so
+  it is the program, not the MDCR. Tester README says to use 32 KB.
+- HDMI 1080p, blue full-screen test (BASIC `chr$(132);chr$(157)`): Original
+  Normal 1327x1080 (59:48), V-Integer 1180x960, Narrower HV 960x960, Wider
+  HV 1440x960; Full Screen Normal 1920x1080, integer modes 1920x960.
+  `docs/hw_20261124/hdmi_scale_modes.png`.
+- Tape audio On: 7 data bursts audible on HDMI during a 6x load, silent
+  after the motor stops (peak -18 dB). `docs/hw_20261124/tape_audio_spectrum.png`.
+- Tester MGLs (BASIC, Centipede, Chuckie Egg, Pac-Man, Ghosthunt, Tetris)
+  checked on hardware with the tester's relative paths.
+- Still not tested: 15 kHz analogue output, Scandoubler Fx.
+
 ## 2026-11-24: Eject tape, overlay fixes (build 6, mister126)
 
 - New OSD button Machine > Eject tape (status bit 7): the deck reports no
@@ -97,7 +124,7 @@ play beyond the first screen, multi-file tapes that load a second program.
 
 ### To do
 
-- Hardware: 15 kHz analogue output, tape audio, aspect check.
+- Hardware: 15 kHz analogue output (tape audio and HDMI aspect done 2026-11-24).
 - Tape saving (CSAVE): WDA/WDC decoding into the image, an `S` slot to write
   the .cas back.
 - Sweep the p2000t/software corpus; check games that need 40/80 KB.

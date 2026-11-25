@@ -1,0 +1,397 @@
+# Hardware tape sweep, build 7, mister126, 2026-11-24
+# 394 p2000t/software tapes, power-on autoload, 6x. Column 1: smallest memory (KB) at which
+# the tape reaches its own title/menu/prompt; -- = see note.
+16 cassettes/Bundels/Ancalagon N5.4 (vroege versie).cas
+16 cassettes/Bundels/Ancalagon.cas
+16 cassettes/Bundels/Basic Demo cassette (kant A).cas
+16 cassettes/Bundels/Basic Demo cassette (kant B).cas
+16 cassettes/Bundels/ErrorSoft.cas
+16 cassettes/Bundels/Jukebox.cas
+16 cassettes/Educatief/3D figuren.cas
+16 cassettes/Educatief/Alfabetisch  sorteren.cas
+16 cassettes/Educatief/Boom van Pythagoras.cas
+16 cassettes/Educatief/Bord van Galton.cas
+16 cassettes/Educatief/Chikwadraat.cas
+16 cassettes/Educatief/Coupurestaat.cas
+16 cassettes/Educatief/De Nederlandse Spaarbanken (kant A).cas
+16 cassettes/Educatief/De Nederlandse Spaarbanken (kant B).cas
+16 cassettes/Educatief/Determinant.cas
+16 cassettes/Educatief/Drosophila.cas
+16 cassettes/Educatief/Europa.cas
+16 cassettes/Educatief/Expert.cas
+16 cassettes/Educatief/Factureren.cas
+16 cassettes/Educatief/Functiekijker (info).cas
+32 cassettes/Educatief/Functiekijker.cas
+16 cassettes/Educatief/Huurkoop berekening.cas
+32 cassettes/Educatief/InformatieKunde.cas
+16 cassettes/Educatief/Inkoop en verkoop.cas
+32 cassettes/Educatief/Interpoleren.cas
+16 cassettes/Educatief/Krant in Tovedorp.cas
+16 cassettes/Educatief/Kruising.cas
+32 cassettes/Educatief/Kunstmatige intelligentie.cas
+16 cassettes/Educatief/Leren Rekenen.cas
+16 cassettes/Educatief/Liedjes.cas
+16 cassettes/Educatief/Lucifers.cas
+16 cassettes/Educatief/Muziek Array [info].cas
+16 cassettes/Educatief/Muziek Array.cas
+32 cassettes/Educatief/Muziekprogramma.cas
+16 cassettes/Educatief/Op reis met de atlas.cas
+16 cassettes/Educatief/Overhoren.cas
+16 cassettes/Educatief/Philips Onderwijs Projecten.cas
+16 cassettes/Educatief/Postcode.cas
+16 cassettes/Educatief/Provincies en hoofdsteden.cas
+16 cassettes/Educatief/Reactie-2.cas
+16 cassettes/Educatief/Schaap.cas
+16 cassettes/Educatief/Schaapjes tellen.cas
+16 cassettes/Educatief/Schoolvragenlijst versie A.cas
+16 cassettes/Educatief/Schoolvragenlijst versie B.cas
+32 cassettes/Educatief/Snelheid computer.cas
+16 cassettes/Educatief/Spellingspelletje.cas
+16 cassettes/Educatief/Taaloefeningen.cas
+16 cassettes/Educatief/Tafel Versie 2.cas
+16 cassettes/Educatief/Typen.cas
+16 cassettes/Educatief/Werkwoordsvormen.cas
+16 cassettes/Educatief/Woordpakket.cas
+16 cassettes/Educatief/Zinsdelen combineren.cas
+16 cassettes/Educatief/brei-hulp.cas
+16 cassettes/Grafische demo's/1e Viditel Demo.cas
+16 cassettes/Grafische demo's/2e Viditel Demo.cas
+16 cassettes/Grafische demo's/3e Viditel Demo.cas
+16 cassettes/Grafische demo's/4e Viditel Demo.cas
+16 cassettes/Grafische demo's/Amsterdam (doolhof maker).cas
+16 cassettes/Grafische demo's/Kaart van Nederland.cas
+16 cassettes/Grafische demo's/Kameleon.cas
+16 cassettes/Grafische demo's/Kleurengrafiek-demonstraties.cas
+16 cassettes/Grafische demo's/Mondriaan.cas
+16 cassettes/Grafische demo's/Patronen.cas
+16 cassettes/Grafische demo's/SAA5050 Test Page.cas
+16 cassettes/Grafische demo's/Sterren.cas
+32 cassettes/Grafische demo's/The Shining.cas
+16 cassettes/Grafische demo's/Verkeerslichten.cas
+16 cassettes/Grafische demo's/pic2cas Art gallery.cas
+16 cassettes/Grafische demo's/pic2cas Shining.cas
+16 cassettes/Grafische demo's/pic2cas Skull.cas
+16 cassettes/Grafische demo's/pic2cas graphics.cas
+16 cassettes/Hulpprogramma's/Analoge klok.cas
+16 cassettes/Hulpprogramma's/Beeldscherm-Lay-Outer.cas
+16 cassettes/Hulpprogramma's/Behang ontwerpen.cas
+16 cassettes/Hulpprogramma's/Cassette Dumper.cas
+16 cassettes/Hulpprogramma's/Cassette Kopieer Programma.cas
+16 cassettes/Hulpprogramma's/Cassette-Hulp.cas
+16 cassettes/Hulpprogramma's/Cassettehulp Plus.cas
+32 cassettes/Hulpprogramma's/CompSound.cas
+16 cassettes/Hulpprogramma's/Componist.cas
+16 cassettes/Hulpprogramma's/Diag-Computrol(cassdump).cas
+32 cassettes/Hulpprogramma's/Diag-Computrol(data-cassdump).cas
+80 cassettes/Hulpprogramma's/Diag-Computrol.cas
+16 cassettes/Hulpprogramma's/Digitale frequentiemeter.cas
+16 cassettes/Hulpprogramma's/Fidelio Spraaksynthesiser.cas
+16 cassettes/Hulpprogramma's/Functie-toets.cas
+16 cassettes/Hulpprogramma's/Geheugentest 16K.cas
+32 cassettes/Hulpprogramma's/Gereedschapskist [info].cas
+32 cassettes/Hulpprogramma's/Gereedschapskist.cas
+16 cassettes/Hulpprogramma's/Grafieken van functies.cas
+16 cassettes/Hulpprogramma's/Hoppie's Extended Basic.cas
+16 cassettes/Hulpprogramma's/Johan's Plaatjes Koppelaar.cas
+32 cassettes/Hulpprogramma's/Kalender.cas
+16 cassettes/Hulpprogramma's/Kopie Maken.cas
+16 cassettes/Hulpprogramma's/Lichtkrant.cas
+16 cassettes/Hulpprogramma's/Lichtpen demo.cas
+16 cassettes/Hulpprogramma's/PPP deel 1 (info).cas
+16 cassettes/Hulpprogramma's/PPP deel 2 (info).cas
+32 cassettes/Hulpprogramma's/Peter's Montage Program.cas
+16 cassettes/Hulpprogramma's/Peter's Plaatjes Progam (PPP).cas
+16 cassettes/Hulpprogramma's/Rambank.cas
+16 cassettes/Hulpprogramma's/Rom Dumper.cas
+16 cassettes/Hulpprogramma's/Schermscroll.cas
+16 cassettes/Hulpprogramma's/Screen Editor.cas
+16 cassettes/Hulpprogramma's/Shuffle.cas
+16 cassettes/Hulpprogramma's/Single Step Basic.cas
+16 cassettes/Hulpprogramma's/Staafdiagrammen II.cas
+-- cassettes/Hulpprogramma's/Staafdiagrammen.cas  (blank, same in the sim)
+16 cassettes/Hulpprogramma's/StringSave.cas
+16 cassettes/Hulpprogramma's/Trafo berekening.cas
+16 cassettes/Hulpprogramma's/Weerstanden.cas
+16 cassettes/Hulpprogramma's/pc2p2000t v0.3.cas
+16 cassettes/Hulpprogramma's/pc2p2000t v0.4.cas
+16 cassettes/JWS/Alfabeti.Inhoud.cas
+32 cassettes/JWS/Autorun.cas
+16 cassettes/JWS/BACKUP.cas
+16 cassettes/JWS/Bat-file creator.cas
+16 cassettes/JWS/Bat-file linker.cas
+16 cassettes/JWS/Cassette 2 Disk.cas
+16 cassettes/JWS/Conv t 2 d.cas
+16 cassettes/JWS/Dir collector.cas
+16 cassettes/JWS/Dir-compare.cas
+16 cassettes/JWS/Dir-cracker.cas
+16 cassettes/JWS/Dir-locker 2.1.cas
+16 cassettes/JWS/Dir-unlocker 2.1.cas
+16 cassettes/JWS/Disk 2 Cassette.cas
+16 cassettes/JWS/Disk Inhoud Spec.cas
+16 cassettes/JWS/Disk Util 3 in 1.cas
+16 cassettes/JWS/Disk recover.cas
+32 cassettes/JWS/Disk wisser.cas
+16 cassettes/JWS/Disk-duplicator.cas
+16 cassettes/JWS/Disk-examinator.cas
+16 cassettes/JWS/Disk-index label.cas
+32 cassettes/JWS/Disk-print M2200.cas
+16 cassettes/JWS/Disk-print.cas
+16 cassettes/JWS/Disk-report 2.1.cas
+-- cassettes/JWS/Diskzoeker.cas  (needs the JWS disk interface)
+16 cassettes/JWS/Extended Dir 1.3.cas
+16 cassettes/JWS/File-compare.cas
+16 cassettes/JWS/File-recover.cas
+16 cassettes/JWS/File-type 2.3.cas
+32 cassettes/JWS/Filecopy 1.4.cas
+16 cassettes/JWS/Format JWS-disk.cas
+16 cassettes/JWS/JWS sys disk 5.0NL.cas
+16 cassettes/JWS/JWS systeem disk 5.0NL-Bart.cas
+16 cassettes/JWS/Key-store.cas
+16 cassettes/JWS/Kilobyte-zoeker.cas
+16 cassettes/JWS/Multi-file copy.cas
+16 cassettes/JWS/Picture-Duplicater.cas
+32 cassettes/JWS/Printerbuffer.cas
+80 cassettes/JWS/RDOS 3.1.cas
+16 cassettes/JWS/RDOS 3.1.sysgen.cas
+16 cassettes/JWS/Ramdisk 2 Disk.cas
+16 cassettes/JWS/Rename.cas
+32 cassettes/JWS/Schaduwdirectory.cas
+16 cassettes/JWS/Single Double-kill.cas
+16 cassettes/JWS/Source [] disk.cas
+32 cassettes/JWS/Super-file dupl.cas
+32 cassettes/JWS/Uitleg JWS utilities.cas
+32 cassettes/JWS/Uitleg JWS.cas
+16 cassettes/Kantoor/Adressenboek.cas
+32 cassettes/Kantoor/Belastingaangifte 1984.cas
+16 cassettes/Kantoor/Belastingen.cas
+16 cassettes/Kantoor/Dataman.cas
+16 cassettes/Kantoor/Edit 40.cas
+16 cassettes/Kantoor/Edit 80 uitleg.cas
+32 cassettes/Kantoor/Elektronisch Gastenbord.cas
+16 cassettes/Kantoor/HWU Uitgaven.cas
+16 cassettes/Kantoor/Huishoudboekje (info).cas
+16 cassettes/Kantoor/Huishoudboekje.cas
+16 cassettes/Kantoor/Hypotheek berekenen.cas
+16 cassettes/Kantoor/Jaarplot.cas
+16 cassettes/Kantoor/MiniText.cas
+16 cassettes/Kantoor/Snackbar 't Zuid.cas
+16 cassettes/Kantoor/Snelzoekboek.cas
+16 cassettes/Kantoor/Spreadsheet [info].cas
+32 cassettes/Kantoor/Spreadsheet.cas
+16 cassettes/Kantoor/Supersnelzoekboek.cas
+16 cassettes/Kantoor/Telefoonkosten.cas
+16 cassettes/Kantoor/adressenbestand.cas
+16 cassettes/Nieuwsbulletins/P2000 PM - dec 1984.cas
+16 cassettes/Nieuwsbulletins/P2000 PM - feb 1984.cas
+16 cassettes/Nieuwsbulletins/P2000 PM - mei 1984.cas
+16 cassettes/Printen/Adres printen.cas
+16 cassettes/Printen/Instellen printer.cas
+16 cassettes/Printen/Print - FAM.cas
+16 cassettes/Printen/Print 2000 [info].cas
+32 cassettes/Printen/Print 2000.cas
+16 cassettes/Printen/Printstar [info].cas
+16 cassettes/Printen/Printstar.cas
+16 cassettes/Printen/Teleprinter.cas
+32 cassettes/Programmeren/Assembler Monitor (info).cas
+32 cassettes/Programmeren/Assembler Monitor.cas
+16 cassettes/Programmeren/Basis subroutines.cas
+16 cassettes/Programmeren/Dump variabelen.cas
+16 cassettes/Programmeren/Elementair programeren II.cas
+16 cassettes/Programmeren/Hobbyscoop Basicode.cas
+16 cassettes/Programmeren/MARMON.cas
+16 cassettes/Programmeren/Monitor.cas
+16 cassettes/Programmeren/Plotroutines beeldscherm.cas
+16 cassettes/Programmeren/Programmeerhulp.cas
+16 cassettes/Spelletjes/4 x 4.cas
+16 cassettes/Spelletjes/Alggrot.cas
+32 cassettes/Spelletjes/Alice's wonderland.cas
+16 cassettes/Spelletjes/Androiden Nim.cas
+16 cassettes/Spelletjes/Azuda.cas
+16 cassettes/Spelletjes/BABA.cas
+16 cassettes/Spelletjes/Backgammon.cas
+16 cassettes/Spelletjes/Battlestar (info).cas
+16 cassettes/Spelletjes/Battlestar II 1.1.cas
+16 cassettes/Spelletjes/Battlestar.cas
+16 cassettes/Spelletjes/Bergjager.cas
+16 cassettes/Spelletjes/Beursspel.cas
+16 cassettes/Spelletjes/Bingo.cas
+16 cassettes/Spelletjes/Black Jack.cas
+16 cassettes/Spelletjes/Bommenwerpers.cas
+16 cassettes/Spelletjes/Boter-kaas-en-eieren.cas
+16 cassettes/Spelletjes/Brick-Wall.cas
+16 cassettes/Spelletjes/Bugs From Space.cas
+16 cassettes/Spelletjes/Canyon Killers.cas
+16 cassettes/Spelletjes/Car Race.cas
+16 cassettes/Spelletjes/Casino Hendriks.cas
+16 cassettes/Spelletjes/Cave In.cas
+16 cassettes/Spelletjes/Centenkwestie.cas
+16 cassettes/Spelletjes/Centipede 1.8.cas
+16 cassettes/Spelletjes/Chess (info).cas
+16 cassettes/Spelletjes/Chess.cas
+16 cassettes/Spelletjes/Chuckie Egg.cas
+16 cassettes/Spelletjes/Cijferdans.cas
+16 cassettes/Spelletjes/Code Kraker.cas
+16 cassettes/Spelletjes/Computer Jackpot.cas
+16 cassettes/Spelletjes/Dam-Puzzel.cas
+16 cassettes/Spelletjes/Dammen op zijn Amerikaans.cas
+16 cassettes/Spelletjes/De schat van de Inca's.cas
+16 cassettes/Spelletjes/Doolhof.cas
+16 cassettes/Spelletjes/Doolhofspel.cas
+16 cassettes/Spelletjes/Draaikubus.cas
+16 cassettes/Spelletjes/Drakendoolhof.cas
+16 cassettes/Spelletjes/Een-en-twintigen.cas
+16 cassettes/Spelletjes/Eendenjacht.cas
+16 cassettes/Spelletjes/Elevatie.cas
+16 cassettes/Spelletjes/Elevator Humpie.cas
+16 cassettes/Spelletjes/Eliza.cas
+16 cassettes/Spelletjes/Explosie.cas
+16 cassettes/Spelletjes/Fantuper.cas
+32 cassettes/Spelletjes/Flight Simulator.cas
+16 cassettes/Spelletjes/Fraxxon (info).cas
+32 cassettes/Spelletjes/Fraxxon-joystick.cas
+32 cassettes/Spelletjes/Fraxxon.cas
+16 cassettes/Spelletjes/Frogger.cas
+16 cassettes/Spelletjes/Fruitautomaat.cas
+16 cassettes/Spelletjes/Fruitmachine.cas
+16 cassettes/Spelletjes/Ganzenbord.cas
+16 cassettes/Spelletjes/Gebochelde.cas
+16 cassettes/Spelletjes/Geheugentest.cas
+16 cassettes/Spelletjes/Ghosthunt.cas
+16 cassettes/Spelletjes/Go Bang.cas
+32 cassettes/Spelletjes/Go spel.cas
+16 cassettes/Spelletjes/Grotvliegers.cas
+16 cassettes/Spelletjes/Haasje-over.cas
+16 cassettes/Spelletjes/Handicap race.cas
+16 cassettes/Spelletjes/Hexapawn.cas
+16 cassettes/Spelletjes/Hussel.cas
+16 cassettes/Spelletjes/Hyper Olympics 2.0.cas
+16 cassettes/Spelletjes/JACKPOT.cas
+16 cassettes/Spelletjes/Jacht op de Schat.cas
+16 cassettes/Spelletjes/Kalah 2.0.cas
+16 cassettes/Spelletjes/Kanonnen.cas
+16 cassettes/Spelletjes/Kleiduiven schieten.cas
+16 cassettes/Spelletjes/Klemvast (vroege versie).cas
+16 cassettes/Spelletjes/Klemvast.cas
+16 cassettes/Spelletjes/Klibberdrath Castle.cas
+16 cassettes/Spelletjes/Klimop.cas
+16 cassettes/Spelletjes/Klopjacht.cas
+16 cassettes/Spelletjes/Kogel-lawine.cas
+32 cassettes/Spelletjes/Koh-i-noor.cas
+16 cassettes/Spelletjes/Korenvliet.cas
+16 cassettes/Spelletjes/Kralen & Schalen.cas
+16 cassettes/Spelletjes/Ladders en Adders.cas
+16 cassettes/Spelletjes/Lady Bug.cas
+16 cassettes/Spelletjes/Lazy Bug.cas
+16 cassettes/Spelletjes/LetterReactieTest.cas
+16 cassettes/Spelletjes/Letterbord.cas
+16 cassettes/Spelletjes/Letterdans.cas
+16 cassettes/Spelletjes/Life.cas
+16 cassettes/Spelletjes/Liftjongen.cas
+16 cassettes/Spelletjes/Lucifers.cas
+16 cassettes/Spelletjes/Maanlander 2.cas
+16 cassettes/Spelletjes/Maanlander.cas
+16 cassettes/Spelletjes/Macho Man.cas
+16 cassettes/Spelletjes/Marco Polo Jr.cas
+16 cassettes/Spelletjes/Memory.cas
+16 cassettes/Spelletjes/Mens erger je niet.cas
+16 cassettes/Spelletjes/Monkey Kong.cas
+16 cassettes/Spelletjes/Multipede.cas
+16 cassettes/Spelletjes/Oliedruppels.cas
+16 cassettes/Spelletjes/Oregon Trail.cas
+16 cassettes/Spelletjes/Othello.cas
+16 cassettes/Spelletjes/Overleven (info).cas
+16 cassettes/Spelletjes/Overleven.cas
+16 cassettes/Spelletjes/Pacific.cas
+16 cassettes/Spelletjes/Pacman.cas
+16 cassettes/Spelletjes/Pak de muis.cas
+16 cassettes/Spelletjes/Patience.cas
+16 cassettes/Spelletjes/Peleton verkenning.cas
+16 cassettes/Spelletjes/Pirate's adventure.cas
+16 cassettes/Spelletjes/Piraten avontuur (info).cas
+16 cassettes/Spelletjes/Piraten avontuur.cas
+16 cassettes/Spelletjes/Puzzelen.cas
+16 cassettes/Spelletjes/Qubic.cas
+16 cassettes/Spelletjes/Quest.cas
+16 cassettes/Spelletjes/Race Circuit.cas
+16 cassettes/Spelletjes/Racen 2.0.cas
+16 cassettes/Spelletjes/Racen 2.1.cas
+16 cassettes/Spelletjes/Racen 3.0.cas
+16 cassettes/Spelletjes/Racen.cas
+16 cassettes/Spelletjes/Racetrack.cas
+16 cassettes/Spelletjes/Rappe-Happer 1.3.cas
+16 cassettes/Spelletjes/Red de muis!.cas
+32 cassettes/Spelletjes/Rijsimulator.cas
+16 cassettes/Spelletjes/Risk.cas
+32 cassettes/Spelletjes/Road Dodge.cas
+16 cassettes/Spelletjes/Ruimtemug.cas
+16 cassettes/Spelletjes/Schateiland.cas
+16 cassettes/Spelletjes/Schatzoeken.cas
+16 cassettes/Spelletjes/Schieten.cas
+16 cassettes/Spelletjes/Skien.cas
+16 cassettes/Spelletjes/Slang 2.2.cas
+16 cassettes/Spelletjes/Sluit-In.cas
+16 cassettes/Spelletjes/Snake.cas
+16 cassettes/Spelletjes/Snakeygame.cas
+16 cassettes/Spelletjes/Snelletterland.cas
+32 cassettes/Spelletjes/Snorkel.cas
+16 cassettes/Spelletjes/Space Attack.cas
+16 cassettes/Spelletjes/Space Fight.cas
+32 cassettes/Spelletjes/Space-mission.cas
+16 cassettes/Spelletjes/Speelpaleis.cas
+16 cassettes/Spelletjes/Spider.cas
+16 cassettes/Spelletjes/Splitsen.cas
+16 cassettes/Spelletjes/Squadrotronie.cas
+16 cassettes/Spelletjes/Star-Kwak (info).cas
+16 cassettes/Spelletjes/Star-kwak.cas
+16 cassettes/Spelletjes/StarTrek (vroege versie).cas
+16 cassettes/Spelletjes/StarTrek.cas
+16 cassettes/Spelletjes/Stock Car Race.cas
+16 cassettes/Spelletjes/Struisvogelrace.cas
+16 cassettes/Spelletjes/Superbrein.cas
+16 cassettes/Spelletjes/Superlazer.cas
+16 cassettes/Spelletjes/Surround.cas
+16 cassettes/Spelletjes/Swoppers Drag Racing.cas
+16 cassettes/Spelletjes/TankBattle.cas
+16 cassettes/Spelletjes/Tankslag.cas
+16 cassettes/Spelletjes/Target.cas
+16 cassettes/Spelletjes/Tempo Typen.cas
+16 cassettes/Spelletjes/Tennis.cas
+16 cassettes/Spelletjes/Tetris.cas
+16 cassettes/Spelletjes/The Humpbacked Man.cas
+32 cassettes/Spelletjes/Toernooi.cas
+16 cassettes/Spelletjes/Triffids in LA.cas
+16 cassettes/Spelletjes/Trucker (info).cas
+16 cassettes/Spelletjes/Trucker.cas
+16 cassettes/Spelletjes/U Hangt.cas
+16 cassettes/Spelletjes/Ufo's.cas
+16 cassettes/Spelletjes/Utopia.cas
+16 cassettes/Spelletjes/Valbal.cas
+16 cassettes/Spelletjes/Vier op een rij.cas
+16 cassettes/Spelletjes/Vliegen Vangen.cas
+16 cassettes/Spelletjes/Vliegen.cas
+16 cassettes/Spelletjes/War in Space.cas
+16 cassettes/Spelletjes/Wegversmalling.cas
+16 cassettes/Spelletjes/Woord-spel.cas
+16 cassettes/Spelletjes/Wurm.cas
+16 cassettes/Spelletjes/Yahtzee.cas
+16 cassettes/Spelletjes/Zee-slag.cas
+16 cassettes/Spelletjes/Zeeslag.cas
+16 cassettes/Spelletjes/Zeeslag2.cas
+16 cassettes/Spelletjes/Zipp de rups.cas
+16 cassettes/Telecom/M2009 - Viewdata terminal.cas
+16 cassettes/Telecom/Minitext.cas
+16 cassettes/Telecom/P2000T Fenny.cas
+16 cassettes/Telecom/Peter's Fido Hulp Program.cas
+32 cassettes/Telecom/Peter's Telesoftware Program.cas
+16 cassettes/Telecom/RS232 load & save.cas
+16 cassettes/Telecom/TLP telesoftware.cas
+16 cassettes/Telecom/Telex ontvanger.cas
+16 cassettes/Telecom/Term.M2009 V4.8P info 1.cas
+16 cassettes/Telecom/Term.M2009 V4.8P info 2.cas
+16 cassettes/Telecom/Term.M2009 V4.8P.cas
+16 cassettes/Telecom/Uniface connectie.cas
+16 cassettes/Telecom/Viditel terminal 3.2.cas
+16 cassettes/Telecom/Viditel terminal.cas
+16 cassettes/Telecom/Viewdata terminal [info].cas
+16 cassettes/Telecom/Viewdata terminal v2.2.cas
+16 cassettes/Telecom/Viewdata terminal.cas
