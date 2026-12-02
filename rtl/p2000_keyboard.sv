@@ -9,8 +9,13 @@
 //     ('"' = Shift + 2, '=' = Shift + 0, '+' = Shift + ';', '*' = Shift + ':',
 //     '^' = Shift + '@' ...). '_', '{', '}', '|', '~' have no P2000 key.
 //   Positional (pc_layout = 0): by position, as MAME maps it.
-// Both: Esc = CODE, End = CLRLN, Caps Lock = SHIFT LOCK, Tab, arrows, the
-// numeric keypad (keypad Enter = keypad ',', keypad . = 00), keypad * and /.
+// Both: Esc = CODE, End = CLRLN, Tab, arrows, the numeric keypad (keypad
+// Enter = keypad ',', keypad . = 00), keypad * and /.
+// Caps Lock: PC layout - a PC Caps Lock, kept here: each press toggles it,
+//   letters are shifted (Shift + letter gives lowercase), the keyboard's Caps
+//   LED shows it. The P2000 SHIFT LOCK is not used (on the P2000 it shifts
+//   every key and only Shift releases it; monitor 600Fh bit 2).
+//   Positional - the P2000 SHIFT LOCK key.
 // PC layout extras: '[' = the 1/4 3/4 key, ']' = the right/left arrow key,
 // '`' = the < > key.
 //
@@ -35,7 +40,8 @@ module p2000_keyboard #(
   input         reset,
   input         pc_layout,
   input  [10:0] ps2_key,
-  output [79:0] matrix          // bit row*8 + col, 1 = pressed
+  output [79:0] matrix,         // bit row*8 + col, 1 = pressed
+  output reg    caps = 1'b0     // PC layout Caps Lock state (keyboard LED)
 );
 
   wire       ev_raw = ps2_key[10];
@@ -152,8 +158,22 @@ module p2000_keyboard #(
 
   reg  [6:0] held_pos [0:511];
   reg  [1:0] cnt [0:79];
-  wire [8:0] map_now = pc_layout ? pc_map(code, pc_shift) : {pos_map(code), 2'd0};
+  // letters (in common_pos): Caps Lock shifts them in the PC layout
+  function automatic is_letter(input [8:0] c);
+    case (c)
+      9'h015, 9'h033, 9'h01A, 9'h01B, 9'h023, 9'h034, 9'h03B, 9'h02B, 9'h031,
+      9'h022, 9'h021, 9'h032, 9'h03A, 9'h02A, 9'h035, 9'h01C, 9'h01D, 9'h024,
+      9'h02C, 9'h03C, 9'h02D, 9'h044, 9'h04D, 9'h042, 9'h04B, 9'h043: is_letter = 1'b1;
+      default: is_letter = 1'b0;
+    endcase
+  endfunction
+
+  wire [8:0] map_now = !pc_layout ? {pos_map(code), 2'd0} :
+                       (caps && is_letter(code)) ? {common_pos(code), pc_shift ? 2'd2 : 2'd3} :
+                       pc_map(code, pc_shift);
   wire       is_shift = code == 9'h012 || code == 9'h059;
+  wire       is_caps  = pc_layout && code == 9'h058;
+  reg        caps_held = 1'b0;          // PS/2 repeats a held key's make code
 
   integer i;
   initial begin
@@ -195,7 +215,12 @@ module p2000_keyboard #(
     stb_q <= ev_raw;
 
     // input side
-    e1 <= ev && !is_shift && !reset;
+    e1 <= ev && !is_shift && !is_caps && !reset;
+    if (ev && is_caps && !reset) begin
+      caps_held <= down;
+      if (down && !caps_held) caps <= !caps;
+    end
+    if (!pc_layout) caps <= 1'b0;
     e1_code <= code; e1_down <= down; e1_map <= map_now;
     e2 <= e1; e2_code <= e1_code; e2_down <= e1_down; e2_map <= e1_map;
     e2_held <= held_pos[e1_code];

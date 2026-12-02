@@ -20,6 +20,7 @@ check mem32     "31350 bytes vrij" --frames 250 --mem 32
 check print     "^| 36"           --frames 450 --type 'PRINT 12*3\n@200'
 check paste     "^|a= 15"         --frames 650 --paste 'print "a=";7+8\n@220'
 check paste_fast "^|hello 36"     --frames 450 --paste 'print "hello";12*3\n@200:30:50'   # KVM timing, repeated key
+check caps      "^|aBCdxY"        --frames 650 --paste 'print "a~bc~d~Xy~"\n@220'   # Caps Lock toggles; Shift+letter under Caps = lowercase
 check tape_6x   "Hoeveel spookjes" --frames 450 --mem 32 --turbo --tape $OUT/cas/Pacman.cas
 check tape_back  "motor OFF (turbo) at cell 7413 of 81696, elapsed 0:01, bar 5" --frames 140 --mem 32 --turbo --tape $OUT/cas/Pacman.cas --tape-log   # overlay follows a rewind
 check reset_reload "^f[5-8][0-9][0-9] motor FWD at cell 0 of 81696, elapsed 0:00, bar 0" --frames 900 --mem 32 --turbo --tape $OUT/cas/Pacman.cas --tape-log --reset-at 450

@@ -1,5 +1,23 @@
 # P2000T core status
 
+## 2026-12-01: Caps Lock toggle, Memory default 32 KB (build 8)
+
+- Tester on mister11: real keyboard, Backspace, PRINT and arrows work.
+  Caps Lock (= P2000 SHIFT LOCK) turned on but a second press did nothing:
+  that is the real machine (monitor 600Fh bit 2: SHIFT LOCK sets it, only
+  Shift clears it, and it shifts every key; no LED on the P2000).
+- PC layout: Caps Lock is now a PC Caps Lock kept in the keyboard module:
+  each press toggles, letters only (Shift + letter gives lowercase), the
+  P2000 SHIFT LOCK is not pressed, and the keyboard's Caps LED follows it
+  (hps_io `ps2_kbd_led_use/status` bit 0). Positional layout: unchanged.
+  Regression `caps`: `print "a~bc~d~Xy~"` -> `aBCdxY` (`~` = Caps tap).
+- Memory now defaults to 32 KB (OSD order 32/16/40/80 KB; status value 0 =
+  32 KB). The sweep found nothing that needs 16 KB, and 42 tapes need more.
+- Quartus build 8: 0 errors, core clock setup +3.632 ns, worst slack
+  +0.727 ns. `releases/P2000T_20261201_b8.rbf` (SHA-256 1e337ab8...);
+  tester zip `~/dev2/P2000T_tester_20261201.zip` (3.7 MB). Installed on
+  mister11 (`_Computer/P2000T_20261201.rbf`).
+
 ## 2026-11-24: hardware tape sweep, HDMI modes, tester build (build 7)
 
 - Build 7 = commit fcac90c (same RTL as build 6): 0 errors, core clock

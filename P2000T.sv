@@ -48,7 +48,7 @@ assign BUTTONS = 0;
 //////////////////////////////////////////////////////////////////
 // OSD (osd-standard.md, video-standard.md, tape-standard.md)
 //
-// status bits: 0 reset, [3:2] Memory, [4] Tape speed, [6] Rewind tape (button),
+// status bits: 0 reset, [3:2] Memory (0 = 32 KB, 1 = 16 KB, 2 = 40, 3 = 80), [4] Tape speed, [6] Rewind tape (button),
 // [7] Eject tape (button),
 // [9:8] Aspect ratio, [11:10] Scale, [14:12] Scandoubler Fx, [15] Tape overlay,
 // [16] Keyboard layout, [18] Tape audio.
@@ -67,7 +67,7 @@ localparam CONF_STR = {
 	"F2,BINROM,Cartridge;",
 	"F0,ROMBIN,Load ROM;",
 	"-;",
-	"O[3:2],Memory,16 KB,32 KB,40 KB,80 KB;",
+	"O[3:2],Memory,32 KB,16 KB,40 KB,80 KB;",
 	"-;",
 	"P1,Machine;",
 	"P2,Video;",
@@ -146,6 +146,8 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 	.info_req          (info_req          ),
 	.info              (info              ),
 	.ps2_key           (ps2_key           ),
+	.ps2_kbd_led_use   ({2'b00, pc_layout}),     // Caps LED: the PC layout Caps Lock
+	.ps2_kbd_led_status({2'b00, caps_led} ),
 
 	.ioctl_download    (ioctl_download    ),
 	.ioctl_index       (ioctl_index       ),
@@ -256,13 +258,16 @@ end
 ///////////////////////   MACHINE   //////////////////////////////
 
 wire [79:0] kbd_matrix;
+wire        pc_layout = !status[16];
+wire        caps_led;
 p2000_keyboard #(.CLK_HZ(60000000)) keyboard
 (
 	.clk      (clk_sys     ),
 	.reset    (reset       ),
-	.pc_layout(!status[16] ),
+	.pc_layout(pc_layout   ),
 	.ps2_key  (ps2_key     ),
-	.matrix   (kbd_matrix  )
+	.matrix   (kbd_matrix  ),
+	.caps     (caps_led    )
 );
 
 wire beeper, HSync, VSync, HBlank, VBlank, R, G, B;
@@ -274,7 +279,7 @@ p2000t machine
 	.ce_cpu_p    (ce_cpu_p         ),
 	.ce_cpu_n    (ce_cpu_n         ),
 	.ce_pix      (ce_pix           ),
-	.mem_size    (cfg[3:2]         ),
+	.mem_size    ({cfg[3], cfg[3] ? cfg[2] : ~cfg[2]}),   // -> 0 16, 1 32, 2 40, 3 80 KB
 	.rom_wr      (ioctl_wr && (rom_dl || cart_dl)),
 	.rom_addr    (cart_dl ? ioctl_addr[14:0] + 15'h1000 : ioctl_addr[14:0]),
 	.rom_data    (ioctl_dout       ),
