@@ -21,8 +21,6 @@ build_id.v
 c5_pin_model_dump.txt
 PLLJ_PLLSPE_INFO.txt
 build.out
-# releases (RBFs) and hardware test captures
-releases/
 # simulator build and run output
 verilator/obj*/
 verilator/out*/

@@ -9,7 +9,7 @@
   P2000 Shift forced on); Shift + keypad still works. Regression
   `fkey_start`: Ghosthunt, a key, F2 -> "Hoeveel spelers (1-4)?".
 - Quartus build 9: 0 errors, core clock setup +3.413 ns, worst slack
-  +0.247 ns. `releases/P2000T_20261201_b9.rbf` (SHA-256 9594fcf4...), on
+  +0.247 ns. `releases/P2000T_20261201.rbf` (SHA-256 9594fcf4...), on
   mister11 and in `~/dev2/P2000T_tester_20261201.zip`.
 - Pushed to MiSTer-devel/P2000T_MiSTer (private) as well as alanswx.
 

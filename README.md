@@ -4,11 +4,22 @@ The Philips P2000T (1980): a Dutch Z80 home computer with a Mullard SAA5050
 teletext display (40 x 24, 8 colours, mosaic graphics, double height,
 flashing), a built-in mini-cassette drive (MDCR) and a cartridge slot that
 holds BASIC. As far as we could find, no FPGA version of it existed before
-this core (`refs/fpga/README.md`).
+this core.
 
-Status: tested on a MiSTer (HDMI): BASIC, OSD, keyboard, tape loading
-(normal and 6x turbo; all 90 local MAME tapes reach their first screen),
-the tape overlay. Same behaviour in the Verilator simulator.
+Status: tested on MiSTer hardware: HDMI (all aspect and scale modes) and
+15 kHz analogue output, Scandoubler Fx, BASIC, OSD, keyboard, cartridges,
+tape loading (normal and 6x turbo) and the tape overlay. All 484 tapes of
+the p2000t/software and MAME collections reach their title, menu or first
+prompt at 32 KB (80 KB for RDOS and Diag-Computrol), except programs for
+hardware the core lacks (JWS disk interface, modem). Same behaviour in the
+Verilator simulator (`make -C verilator test`).
+
+## Installation
+
+Copy `releases/P2000T_<date>.rbf` to `_Computer/` on the SD card and the
+two ROMs below to `games/P2000T/`. Tapes (`.cas`) and cartridges (`.bin`)
+go anywhere under `games/P2000T/`; most P2000T software is collected at
+https://github.com/p2000t/software.
 
 ## Files
 
