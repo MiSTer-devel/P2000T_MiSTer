@@ -1,6 +1,6 @@
 # P2000T core status
 
-## 2026-12-02: tape saving (CSAVE) and joysticks (build 10, not yet on hardware)
+## 2026-12-02: tape saving (CSAVE) and joysticks (build 10)
 
 - MDCR recording (`rtl/p2000_mdcr.sv`): with WCD on and the motor forward,
   each mid-cell WDA transition is a bit (monitor write_data_block: WDA = bit,
@@ -26,8 +26,13 @@
   8/2/4/6 + keypad 0; P3 Joysticks swaps them.
 - Quartus build 10: 0 errors, core clock setup +3.538 ns; RAM blocks 307
   (was 243: the tape buffer's second read port). `~/dev2/P2000T_builds/
-  P2000T_20261202_b10.rbf`. Not yet tested on hardware: the SD write-back,
-  MGL `type="s"`, joysticks.
+  P2000T_20261202_b10.rbf`, released as `releases/P2000T_20261202.rbf`.
+- mister126: MGL `type="s"` mounts a copy of Blank tape.cas (BASIC at
+  power-on: "Niet gevonden"); `10 PRINT "HARDWARE";6*7` + `CSAVE "HW"` ->
+  Ok, and the file on the SD card has the header ("HW") at 30h and the
+  program at 100h; a fresh core load from it prints `HARDWARE 42`. The
+  tester's relative Centipede MGL as `type="s"` loads Centipede. Joysticks
+  not tested (the KVM has no joystick).
 
 ## 2026-12-01: F1-F3 = ZOEK / START / STOP (build 9)
 
