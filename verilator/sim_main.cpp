@@ -196,6 +196,10 @@ static void expand_paste(const PasteReq& p, uint64_t base) {
   std::string txt; for (size_t i = 0; i < p.text.size(); i++) {
     if (p.text[i] == '\\' && i + 1 < p.text.size() && p.text[i + 1] == 'n') { txt += '\n'; i++; } else txt += p.text[i]; }
   for (char ch : txt) {
+    if (ch == '{' || ch == '}' || ch == '|') {   // F1 / F2 / F3
+      int c = ch == '{' ? 0x05 : ch == '}' ? 0x06 : 0x04;
+      ps2_evs.push_back({t, c, true}); t += p.hold_ms * ms;
+      ps2_evs.push_back({t, c, false}); t += p.gap_ms * ms; continue; }
     if (ch == '~') {                  // '~' = a Caps Lock tap (PC layout toggle)
       ps2_evs.push_back({t, 0x58, true}); t += p.hold_ms * ms;
       ps2_evs.push_back({t, 0x58, false}); t += p.gap_ms * ms; continue; }
@@ -295,7 +299,7 @@ static void usage() {
        "  --outdir DIR            (default ./out)\n"
        "  --type 'TEXT@FRAME'     type TEXT into the matrix from FRAME (\\n = RETURN), 8 frames per key\n"
        "  --lower                 --type sends capitals as unshifted (lower-case) keys\n"
-       "  --paste 'TEXT@F[:HOLD:GAP]' type TEXT through rtl/p2000_keyboard.sv (PS/2, PC layout; ~ = Caps Lock)\n"
+       "  --paste 'TEXT@F[:HOLD:GAP]' type TEXT through rtl/p2000_keyboard.sv (PS/2, PC layout; ~ = Caps Lock, { } | = F1 F2 F3)\n"
        "  --positional            --paste uses the positional layout\n"
        "  --key NAME@FRAME[:N]    hold a key N frames (left up tab space down right shiftlock code\n"
        "                          clrln bs enter shift kp0..kp9 kpcomma kp00 lr quarter)\n"

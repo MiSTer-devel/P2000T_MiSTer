@@ -11,6 +11,9 @@
 //   Positional (pc_layout = 0): by position, as MAME maps it.
 // Both: Esc = CODE, End = CLRLN, Tab, arrows, the numeric keypad (keypad
 // Enter = keypad ',', keypad . = 00), keypad * and /.
+// F1 = ZOEK, F2 = START, F3 = STOP (both layouts): the cassette functions,
+//   on the P2000 Shift + keypad 1 / 3 / ',' (keypad Enter here), which still
+//   work too. Ghosthunt starts with START.
 // Caps Lock: PC layout - a PC Caps Lock, kept here: each press toggles it,
 //   letters are shifted (Shift + letter gives lowercase), the keyboard's Caps
 //   LED shows it. The P2000 SHIFT LOCK is not used (on the P2000 it shifts
@@ -168,7 +171,19 @@ module p2000_keyboard #(
     endcase
   endfunction
 
-  wire [8:0] map_now = !pc_layout ? {pos_map(code), 2'd0} :
+  // F1-F3: the keypad key with the P2000 Shift forced on
+  function automatic [8:0] fkey_map(input [8:0] c);
+    case (c)
+      9'h005:  fkey_map = {P(7, 3), 2'd3};   // F1 = ZOEK  (Shift + keypad 1)
+      9'h006:  fkey_map = {P(7, 0), 2'd3};   // F2 = START (Shift + keypad 3)
+      9'h004:  fkey_map = {P(2, 0), 2'd3};   // F3 = STOP  (Shift + keypad ',')
+      default: fkey_map = {NONE, 2'd0};
+    endcase
+  endfunction
+  wire [8:0] fk = fkey_map(code);
+
+  wire [8:0] map_now = fk[8:2] != NONE ? fk :
+                       !pc_layout ? {pos_map(code), 2'd0} :
                        (caps && is_letter(code)) ? {common_pos(code), pc_shift ? 2'd2 : 2'd3} :
                        pc_map(code, pc_shift);
   wire       is_shift = code == 9'h012 || code == 9'h059;

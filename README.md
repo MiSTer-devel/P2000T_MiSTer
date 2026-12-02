@@ -29,7 +29,7 @@ boot.rom`). Without a cartridge the monitor waits for a tape.
 | Tape | top | `.cas` | the MDCR; every mount starts rewound |
 | Cartridge | top | `.bin`/`.rom` | slot 1 (1000-4FFF); resets the machine |
 | Load ROM | top | `.rom`/`.bin` | monitor (4 KB) or monitor + cartridge (20 KB); resets |
-| Memory | top | 16 KB, 32 KB, 40 KB, 80 KB | 6000-9FFF; + A000-DFFF; + E000-FFFF; + six 8 KB banks at E000 (`OUT (94h),n`) |
+| Memory | top | 32 KB (default), 16 KB, 40 KB, 80 KB | 16 KB: RAM 6000-9FFF; 32 KB: + A000-DFFF; 40 KB: + E000-FFFF; 80 KB: E000 is six 8 KB banks (`OUT (94h),n`) |
 | Tape speed | P1 Machine | 6x, Normal | CPU and tape 6x while the motor runs; taken at each motor start |
 | Rewind tape | P1 Machine | button | |
 | Eject tape | P1 Machine | button | empties the deck until the next mount, so a reset gives plain BASIC |
@@ -46,8 +46,8 @@ Mount the `.cas` and type `CLOAD` ↵ in BASIC; the program starts by itself.
 BASIC also loads the first program on the tape by itself at power-on, so
 mounting a tape and pressing Apply and reset works too. It also means a
 reset with a tape in the deck loads the game again: use Eject tape first to
-get back to the BASIC prompt. Some programs need
-more than 16 KB: set Memory to 32 KB.
+get back to the BASIC prompt. Memory starts at 32 KB; at 16 KB (the basic
+P2000T) many programs stop with "Out of memory" or keep reloading the tape.
 
 `.cas` is the M2000 / MAME format: 1280 bytes per tape block (a 256-byte area
 with the 32-byte block header at 30h, then 1024 data bytes). The core rebuilds
@@ -64,8 +64,22 @@ write-protected.
   Shift+0, `+` = Shift+;, `*` = Shift+:, `^` = Shift+@). `_ { } | ~ \` have no
   P2000 key. `[` = the ¼ ¾ key, `]` = the →← key, `` ` `` = the < > key.
 - **Positional**: by position, as MAME maps it.
-- Both: Esc = CODE, End = CLRLN, Caps Lock = SHIFT LOCK, the numeric keypad
-  (keypad Enter = keypad `,`, keypad `.` = `00`).
+- Both: Esc = CODE, End = CLRLN, the numeric keypad (keypad Enter = keypad
+  `,`, keypad `.` = `00`).
+- Cassette function keys (both layouts). On the P2000 they are Shift +
+  keypad; they also work that way here:
+
+  | PC key | P2000 key | also |
+  |---|---|---|
+  | F1 | ZOEK (search) | Shift + keypad 1 |
+  | F2 | START | Shift + keypad 3 |
+  | F3 | STOP | Shift + keypad Enter |
+
+  Games use them: Ghosthunt starts with START, STOP pauses it.
+- Caps Lock: in the PC layout it works like a PC Caps Lock (each press
+  toggles, letters only, the keyboard's Caps LED shows it). In the
+  Positional layout it is the P2000 SHIFT LOCK: it shifts every key and only
+  Shift releases it, as on the real machine.
 
 The monitor reads the Shift row after the key rows, so a key that arrives
 together with its Shift would type twice. The core queues key events and

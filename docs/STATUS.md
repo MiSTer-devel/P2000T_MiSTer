@@ -1,5 +1,18 @@
 # P2000T core status
 
+## 2026-12-01: F1-F3 = ZOEK / START / STOP (build 9)
+
+- mister11 (user): 15 kHz analogue output and Scandoubler Fx work, Caps
+  Lock toggle and LED work, Tetris works. Ghosthunt seemed stuck: its info
+  page waits for START, which is Shift + keypad 3 on the P2000.
+- F1 = ZOEK, F2 = START, F3 = STOP in both layouts (the keypad key with the
+  P2000 Shift forced on); Shift + keypad still works. Regression
+  `fkey_start`: Ghosthunt, a key, F2 -> "Hoeveel spelers (1-4)?".
+- Quartus build 9: 0 errors, core clock setup +3.413 ns, worst slack
+  +0.247 ns. `releases/P2000T_20261201_b9.rbf` (SHA-256 9594fcf4...), on
+  mister11 and in `~/dev2/P2000T_tester_20261201.zip`.
+- Pushed to MiSTer-devel/P2000T_MiSTer (private) as well as alanswx.
+
 ## 2026-12-01: Caps Lock toggle, Memory default 32 KB (build 8)
 
 - Tester on mister11: real keyboard, Backspace, PRINT and arrows work.
