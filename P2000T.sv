@@ -26,7 +26,7 @@ module emu
 
 assign ADC_BUS  = 'Z;
 assign USER_OUT = '1;
-assign {UART_RTS, UART_TXD, UART_DTR} = 0;
+assign {UART_RTS, UART_DTR} = 0;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 assign {SDRAM_DQ, SDRAM_A, SDRAM_BA, SDRAM_CLK, SDRAM_CKE, SDRAM_DQML, SDRAM_DQMH, SDRAM_nWE, SDRAM_nCAS, SDRAM_nRAS, SDRAM_nCS} = 'Z;
 assign {DDRAM_CLK, DDRAM_BURSTCNT, DDRAM_ADDR, DDRAM_DIN, DDRAM_BE, DDRAM_RD, DDRAM_WE} = '0;
@@ -51,7 +51,8 @@ assign BUTTONS = 0;
 // status bits: 0 reset, [3:2] Memory (0 = 32 KB, 1 = 16 KB, 2 = 40, 3 = 80), [4] Tape speed, [6] Rewind tape (button),
 // [7] Eject tape (button),
 // [9:8] Aspect ratio, [11:10] Scale, [14:12] Scandoubler Fx, [15] Tape overlay,
-// [16] Keyboard layout, [18] Tape audio, [19] Write protect tape, [20] Joysticks.
+// [16] Keyboard layout, [18] Tape audio, [19] Write protect tape, [20] Joysticks,
+// [21] Serial (Viditel 1200/75 adapter).
 // Machine settings (Memory) wait for Apply and reset; video, input and tape
 // rows act at once.
 //
@@ -61,7 +62,7 @@ assign BUTTONS = 0;
 
 `include "build_id.v"
 localparam CONF_STR = {
-	"P2000T;;",
+	"P2000T;UART1200:9600:4800:2400:300;",
 	"-;",
 	"S0,CAS,Tape;",
 	"F2,BINROM,Cartridge;",
@@ -80,6 +81,7 @@ localparam CONF_STR = {
 	"P1O[4],Tape speed,6x,Normal;",
 	"P1-;",
 	"P1O[19],Write protect tape,Off,On;",
+	"P1O[21],Serial,Direct,Viditel 1200/75;",
 	"P1-;",
 	"P1T[6],Rewind tape;",
 	"P1T[7],Eject tape;",
@@ -125,6 +127,8 @@ wire [127:0] status;
 wire  [21:0] gamma_bus;
 wire  [10:0] ps2_key;
 wire  [31:0] joy0, joy1;
+wire   [7:0] uart_mode;
+wire  [31:0] uart_speed;
 
 wire         img_mounted, img_readonly, sd_rd, sd_wr, sd_ack, sd_buff_wr;
 wire  [63:0] img_size;
@@ -160,6 +164,8 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 	.ps2_key           (ps2_key           ),
 	.ps2_kbd_led_use   ({2'b00, pc_layout}),     // Caps LED: the PC layout Caps Lock
 	.ps2_kbd_led_status({2'b00, caps_led} ),
+	.uart_mode         (uart_mode         ),
+	.uart_speed        (uart_speed        ),
 	.joystick_0        (joy0              ),
 	.joystick_1        (joy1              ),
 
@@ -364,6 +370,30 @@ always @(posedge clk_sys) begin
 	joy_matrix[19] <= joy_k[4];   // keypad 0 P(2,3)
 end
 
+// Serial port (the P2000T's printer / V24 port) to the MiSTer UART: the
+// CPU bit-bangs it, so the speed is whatever the program uses (monitor
+// LPRINT 1200 baud, pc2p2000t 9600); set the same in the OSD's UART mode.
+// With no UART mode the line idles and READY says "not ready" (nothing
+// connected), as on a P2000T without a printer.
+// Serial = Viditel 1200/75 (rtl/p2000_serial_split.sv): the terminal
+// programs send at 75 baud 7E1 and receive at 1200 7E1; the adapter turns
+// both directions into 8N1 at the UART speed.
+wire ser_on = uart_mode != 8'd0;
+wire ser_txd, ser_txd_out, ser_rxd_in;
+reg  [1:0] ser_rxs = 2'b11;
+always @(posedge clk_sys) ser_rxs <= {ser_rxs[0], UART_RXD};
+p2000_serial_split #(.CLK_HZ(60000000)) ser_split
+(
+	.clk     (clk_sys    ),
+	.enable  (status[21] ),
+	.baud_out(uart_speed ),
+	.in_txd  (ser_txd    ),
+	.out_txd (ser_txd_out),
+	.in_rxd  (ser_on ? ser_rxs[1] : 1'b1),
+	.out_rxd (ser_rxd_in )
+);
+assign UART_TXD = ser_on ? ser_txd_out : 1'b1;
+
 wire beeper, HSync, VSync, HBlank, VBlank, R, G, B;
 
 p2000t machine
@@ -388,6 +418,9 @@ p2000t machine
 	.cas_wen     (cas_wen          ),
 	.cas_rdc     (cas_rdc          ),
 	.cas_rda     (cas_rda          ),
+	.ser_txd     (ser_txd          ),
+	.ser_rxd     (ser_rxd_in       ),
+	.ser_ready_n (!ser_on          ),
 	.beeper      (beeper           ),
 	.vid_r       (R                ),
 	.vid_g       (G                ),

@@ -27,6 +27,10 @@ module p2000t_sim (
   input               tape_eject,
   input               tape_turbo,       // OSD Tape speed = turbo
   input               tape_wprot,       // write protect
+  input               ser_rxd,          // serial port (UART levels, idle 1)
+  output              ser_txd,
+  input               ser_split,        // Viditel 1200/75 adapter
+  input        [31:0] ser_baud,
   output              turbo_active,
   output              tape_fwd,
   output              tape_rev,
@@ -84,6 +88,9 @@ module p2000t_sim (
     .loaded(tape_loaded), .bad_image(tape_bad), .moving(), .sec_tick(sec_tick), .sec_back(sec_back),
     .position(tape_pos), .length(tape_len), .total_sec(), .total_ok());
   wire sec_tick, sec_back;
+  wire m_txd, m_rxd;
+  p2000_serial_split split (.clk(clk), .enable(ser_split), .baud_out(ser_baud), .in_txd(m_txd), .out_txd(ser_txd),
+                            .in_rxd(ser_rxd), .out_rxd(m_rxd));
   wire rec_done;
   wire [6:0] rec_blk;
   assign tape_rec = rec_done;
@@ -127,7 +134,8 @@ module p2000t_sim (
     .cart_end(cart_end),
     .kbd_matrix(use_ps2 ? ps2_matrix : key_matrix),
     .cas_fwd(cas_fwd), .cas_rev(cas_rev), .cas_wda(cas_wda), .cas_wdc(cas_wdc),
-    .cas_cip(cas_cip), .cas_bet(cas_bet), .cas_wen(cas_wen), .cas_rdc(cas_rdc), .cas_rda(cas_rda),
+    .cas_cip(cas_cip), .cas_bet(cas_bet), .cas_wen(cas_wen),
+    .ser_txd(m_txd), .ser_rxd(m_rxd), .ser_ready_n(1'b0), .cas_rdc(cas_rdc), .cas_rda(cas_rda),
     .beeper(beeper),
     .vid_r(R), .vid_g(G), .vid_b(B), .hsync(HSync), .vsync(VSync), .hblank(HBlank), .vblank(VBlank),
     .dbg_a(cpu_a), .dbg_di(cpu_di), .dbg_do(cpu_do), .dbg_m1_n(cpu_m1_n), .dbg_mreq_n(cpu_mreq_n),

@@ -67,6 +67,14 @@ module p2000t #(
   input               cas_rdc,
   input               cas_rda,
 
+  // printer / serial port (25-pin, monitor Printer.asm): bit-banged by the
+  // CPU. Port 10 bit 7 PRD is the inverted TxD (PRD = 1: start bit / 0
+  // bit); port 20 bit 0 PRI is RxD (idle 1; read at reset: 1 = 1200 baud,
+  // 0 = 300); port 20 bit 1 READY, 0 = ready (printer pin 20).
+  output              ser_txd,
+  input               ser_rxd,
+  input               ser_ready_n,
+
   output              beeper,
 
   // video
@@ -210,7 +218,8 @@ module p2000t #(
   // MDCR status (MAME p2000t_port_202f_r, mdcr_device::rdc/rda)
   wire rdc_pin = cas_fwd ? cas_rdc : cas_rda;
   wire rda_pin = cas_fwd ? cas_rda : cas_rdc;
-  wire [7:0] p20_q = {~rda_pin, rdc_pin, ~cas_bet, ~cas_cip, ~cas_wen, 3'b000};
+  wire [7:0] p20_q = {~rda_pin, rdc_pin, ~cas_bet, ~cas_cip, ~cas_wen, 1'b0, ser_ready_n, ser_rxd};
+  assign ser_txd = ~p10[7];
 
   // Data to the CPU ------------------------------------------------------------
   always_comb begin

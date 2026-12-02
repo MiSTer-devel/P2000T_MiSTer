@@ -10,7 +10,7 @@ EXE  = $(MDIR)/V$(TOP)
 
 V_SRC = sim.vlt $(TOP).sv \
 	$(RTL)/p2000t.sv $(RTL)/p2000_clocks.sv $(RTL)/p2000_video.sv $(RTL)/saa5050.sv \
-	$(RTL)/p2000_mdcr.sv $(RTL)/p2000_tape_overlay.sv $(RTL)/p2000_keyboard.sv $(RTL)/t80sv/t80sv_all.sv
+	$(RTL)/p2000_mdcr.sv $(RTL)/p2000_serial_split.sv $(RTL)/p2000_tape_overlay.sv $(RTL)/p2000_keyboard.sv $(RTL)/t80sv/t80sv_all.sv
 
 V_FLAGS = --cc --exe --build -j 0 --top-module $(TOP) --no-timing -Wno-fatal -Wno-lint -Wno-style \
 	--x-assign fast --x-initial fast --noassert -O3 +incdir+$(RTL) \

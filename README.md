@@ -45,6 +45,8 @@ boot.rom`). Without a cartridge the monitor waits for a tape.
 | Memory | top | 32 KB (default), 16 KB, 40 KB, 80 KB | 16 KB: RAM 6000-9FFF; 32 KB: + A000-DFFF; 40 KB: + E000-FFFF; 80 KB: E000 is six 8 KB banks (`OUT (94h),n`) |
 | Tape speed | P1 Machine | 6x, Normal | CPU and tape 6x while the motor runs (also when saving); taken at each motor start |
 | Write protect tape | P1 Machine | Off, On | On: `CSAVE` stops with "Geen stopje", as with the tab broken out |
+| Serial | P1 Machine | Direct, Viditel 1200/75 | see Serial port |
+| UART mode | MiSTer menu | | the serial port's connection (Modem for the internet); speeds 1200, 9600, 4800, 2400, 300 |
 | Rewind tape | P1 Machine | button | |
 | Eject tape | P1 Machine | button | empties the deck until the next mount, so a reset gives plain BASIC |
 | Aspect ratio, Scale, Scandoubler Fx | P2 Video | standard | |
@@ -97,6 +99,78 @@ joystick presses keys, so every game played with these keys works with it:
 | fire | Space | keypad 0 |
 
 **Joysticks** swaps the two.
+
+## Serial port and Viditel
+
+The P2000T's 25-pin printer / V24 port is connected to the MiSTer UART. The
+CPU drives it bit by bit, so its speed is the program's: `LPRINT` / `LLIST`
+send at 1200 baud 8N1, pc2p2000t at 9600. Set the same speed in the MiSTer
+menu's **UART mode**. With no UART mode the port reads "not ready", as with
+nothing plugged in.
+
+### Viditel / viewdata
+
+Viditel, the Dutch PTT videotex service (1980-1997), sent 40 x 24 teletext
+pages over a 1200/75 baud modem; the P2000T was a popular terminal for it.
+The tape collection has the terminal programs, in `cassettes/Telecom/`:
+**Viditel terminal 3.2**, Viditel terminal, Viewdata terminal (v2.2), M2009
+Viewdata terminal and Term.M2009 V4.8P. Viditel itself is gone, but several
+viewdata bulletin boards run on the internet today, and MiSTer's soft modem
+(MidiLink) dials them over telnet.
+
+The terminals send at 75 baud and receive at 1200, 7 data bits + even
+parity, and drop received characters with the wrong parity; MiSTer's UART
+and today's services use one speed and 8N1. **Serial: Viditel 1200/75**
+converts both ways: the P2000's 75-baud characters go out at the UART speed
+without parity, and incoming 8N1 characters reach the P2000 at 1200 with
+even parity (buffered, so a faster UART works too).
+
+1. MiSTer menu (F12, then the core's menu header / Esc for the MiSTer
+   menu): **UART mode** = **Modem** (MidiLink, TCP) at 1200 (or faster).
+   MidiLink's own speed must be the same: add to
+   `/media/fat/linux/MidiLink.INI`
+
+       [P2000T]
+       TCP_BAUD = 1200
+
+   or type `ATBAUD1200` in the terminal before dialing.
+2. Core OSD: **Machine > Serial = Viditel 1200/75**.
+3. Load **Viditel terminal 3.2** (Tape, then `CLOAD`). It sends what you
+   type to the modem and shows what comes back, so the modem echoes the
+   command: type `ATDTglasstty.com:6502` ↵ (`*` also works in place of
+   `:`). Telstar's welcome page appears; `#` (Shift+3) continues, page
+   numbers are `*` number `#`, as on Viditel. `+++` then `ATH` hangs up.
+
+Tested on a MiSTer (December 2026): Viditel terminal 3.2 dialed Telstar
+through MidiLink and showed its welcome page and Main Index with colours,
+double height and mosaics (`docs/hw_20261202/telstar_*.png`). Telstar's
+page 6 (Gateway services) leads on to NXtel, Teefax and CCl4.
+
+Viewdata bulletin boards on the internet (from client lists and the
+services' own pages, 2025; we have not dialed all of them, and services come
+and go):
+
+| Board | Address | Notes |
+|---|---|---|
+| Telstar | `glasstty.com:6502` | the best known; 8N1 (raw TCP: `ATTEL0` if pages come out garbled) |
+| Telstar | `glasstty.com:6503` | second Telstar server, 8N1 |
+| NXtel | `nx.nxtel.org:23280` | ZX Spectrum Next viewdata BBS |
+| Tetrachloromethane (CCl4) | `fish.ccl4.org:23` | |
+
+Sources: [Telstar](https://glasstty.com/telstar),
+[NXtel client list](https://github.com/Threetwosevensixseven/NXtel/blob/master/sd/NXtelX.cfg),
+[MidiLink](https://github.com/MiSTer-devel/MidiLink_MiSTer) (AT commands,
+`MidiLink.INI`), [MiSTer wiki: internet from supported cores](https://github.com/MiSTer-devel/Wiki_MiSTer/wiki/Internet-and-console-connection-from-supported-cores).
+The content is English (Prestel-style); no Dutch Viditel archive is online
+as a live service.
+
+### Other serial software
+
+- **pc2p2000t** (p2000t/software `utilities/pc2p2000t`): load `.cas` files
+  from a PC at 9600 baud 8N1 (UART mode with a USB-serial cable or MiSTer's
+  serial console setup).
+- **RS232 load & save**, **Telex ontvanger**, **RTTY** and the telesoftware
+  programs in `cassettes/Telecom/` use the same port.
 
 ## Keyboard
 

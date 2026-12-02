@@ -32,4 +32,10 @@ check csave     "^|SAVED 42"      --frames 1000 --mem 32 --turbo --tape $OUT/cas
 check csave_1x  "recorded block 0" --frames 1300 --mem 32 --tape $OUT/cas/blank.cas --type '10 PRINT 1\nCSAVE "T"\n@250'
 check wprot     "Geen stopje"     --frames 700 --mem 32 --turbo --tape $OUT/cas/blank.cas --wprot --type '10 PRINT 1\nCSAVE "W"\n@250'
 check tape_full "^| Cassette fout E" --frames 1100 --mem 32 --turbo --tape $OUT/cas/blank1.cas --type '10 PRINT 1\nCSAVE "A"\n@250' --type 'CSAVE "B"\n@700'   # A fills the tape, B: end of tape
+check lprint    "uart tx:HELLO 42 <0D><0A>" --frames 450 --type 'LPRINT "HELLO";6*7\n@220'   # serial TxD, 1200 8N1
+check rxd       "^| 0"            --frames 450 --rxd-low 240 --type 'PRINT INP(32) AND 1\n@250'
+check vid_tx    "uart tx:123\*_" --frames 1500 --mem 32 --turbo --tape "../software/downloads/p2000t_software/cassettes/Telecom/Viditel terminal 3.2.cas" --type '123*#@1100' --ser-split   # 75 baud 7E1, re-sent at 1200 without parity
+check vid_cr    "uart tx:AT<0D>ATDT<0D>$" --frames 1700 --mem 32 --turbo --tape "../software/downloads/p2000t_software/cassettes/Telecom/Viditel terminal 3.2.cas" --ser-split --type 'AT@1100' --key enter@1150:4 --type 'ATDT@1200' --key enter@1290:4   # Return = CR LF, the LF dropped for the modem
+check vid_rx    "^|HELLO FROM MISTER" --frames 1600 --mem 32 --turbo --tape "../software/downloads/p2000t_software/cassettes/Telecom/Viditel terminal 3.2.cas" --ser-split --uart-send '\fHELLO FROM MISTER@1150'   # 8N1 in, parity added for the terminal
+check vid_rx96  "^|HELLO AT 9600" --frames 1600 --mem 32 --turbo --tape "../software/downloads/p2000t_software/cassettes/Telecom/Viditel terminal 3.2.cas" --ser-split --uart-baud 9600 --uart-send '\fHELLO AT 9600@1150'   # faster UART, buffered
 check tape_1x   "Hoeveel spookjes" --frames 1100 --mem 32 --tape $OUT/cas/Pacman.cas

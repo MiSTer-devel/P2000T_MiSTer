@@ -1,5 +1,30 @@
 # P2000T core status
 
+## 2026-12-02: serial port, Viditel, Telstar (build 13)
+
+- Printer / V24 port (monitor Printer.asm): port 10 bit 7 PRD = inverted
+  TxD, port 20 bit 0 PRI = RxD (idle 1; the monitor reads it at reset:
+  1 = 1200 baud, 0 = 300), port 20 bit 1 READY (0 = ready). Wired to the
+  MiSTer UART (`P2000T;UART1200:9600:4800:2400:300;`); no UART mode = not
+  ready. Sim: `LPRINT "HELLO";6*7` -> `HELLO 42` CR LF at 1200 8N1;
+  `INP(32) AND 1` follows RxD.
+- Viditel terminal 3.2 (cassettes/Telecom) sends at 75 baud and receives
+  at 1200, 7E1, and drops characters with bad parity. OSD Machine > Serial
+  = Viditel 1200/75 (`rtl/p2000_serial_split.sv`): P2000 -> UART decoded
+  at 75 and re-sent at the UART speed without parity, the LF after CR
+  dropped (MidiLink keeps it in its line buffer, so the next AT command
+  would start with LF); UART -> P2000 decoded at the UART speed, even
+  parity added, re-sent at 1200 (64-character buffer).
+- mister126 (build 12, then 13): UART mode Modem / MidiLink TCP at 1200,
+  Viditel terminal 3.2, `ATDTglasstty.com:6502` -> Telstar's welcome page
+  and Main Index (`docs/hw_20261202/telstar_*.png`). Build 13: `AT` then
+  `ATDT...` also connects (build 12 needed the dial as the first command).
+- Viewdata boards and MidiLink setup: README "Serial port and Viditel"
+  (research by a subagent from client lists and the services' pages).
+- Regression: lprint, rxd, vid_tx, vid_cr, vid_rx, vid_rx96 (22/22).
+- Quartus build 13: 0 errors, core clock setup +3.518 ns.
+  `releases/P2000T_20261202.rbf` (SHA-256 9373d239...).
+
 ## 2026-12-02: tape saving (CSAVE) and joysticks (build 10)
 
 - MDCR recording (`rtl/p2000_mdcr.sv`): with WCD on and the motor forward,

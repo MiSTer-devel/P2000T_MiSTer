@@ -40,6 +40,26 @@ static int vcd_from = -1, vcd_to = -1;
 
 // ---------------------------------------------------------------- options
 static std::string tape_out_path;
+static int uart_baud = 1200, rxd_low_from = -1;
+static bool ser_split = false, uart_7e1 = false;
+struct UartSend { int frame; std::string text; };
+static std::vector<UartSend> uart_sends;
+static std::vector<std::pair<uint64_t,int>> rxd_evs; static size_t rxd_i = 0;   // (cycle, level)
+static void queue_uart(const std::string& t0) {
+  std::string t; for (size_t i = 0; i < t0.size(); i++) {
+    if (t0[i] == '\\' && i + 1 < t0.size()) { char n = t0[++i]; t += n == 'r' ? '\r' : n == 'n' ? '\n' : n == 'e' ? 27 : n == 'f' ? 12 : n; }
+    else t += t0[i]; }
+  uint64_t bitc = CLK_HZ / uart_baud, c = cycles + bitc;
+  for (unsigned char ch : t) {
+    int b = ch;
+    if (uart_7e1) { b &= 0x7F; if (__builtin_popcount(b) & 1) b |= 0x80; }
+    rxd_evs.push_back({c, 0}); c += bitc;
+    for (int i = 0; i < 8; i++) { rxd_evs.push_back({c, (b >> i) & 1}); c += bitc; }
+    rxd_evs.push_back({c, 1}); c += 2 * bitc;
+  }
+}
+static std::string uart_rx;          // what the P2000 sent on TxD
+static uint64_t uart_next = 0; static int uart_bit = -1; static int uart_byte = 0; static int uart_prev = 1;
 static bool tape_wprot = false;
 static int rewind_at = -1;
 static std::string rom_path, cart_path, tape_path, outdir = "out", png_path, trace_path, stop_text, wav_path, ramdump_path;
@@ -223,6 +243,17 @@ static void tick() {
   while (ps2_i < ps2_evs.size() && ps2_evs[ps2_i].cycle <= cycles) {
     const Ps2Ev& e = ps2_evs[ps2_i++]; ps2_toggle ^= 1;
     top->ps2_key = (e.code & 0x1FF) | (e.down << 9) | (ps2_toggle << 10); }
+  while (rxd_i < rxd_evs.size() && rxd_evs[rxd_i].first <= cycles) top->ser_rxd = rxd_evs[rxd_i++].second;
+  {   // serial TxD: 8N1 UART decoder sampling mid-bit
+    int tx = top->reset ? 1 : top->ser_txd;
+    uint64_t bitc = CLK_HZ / uart_baud;
+    if (uart_bit < 0) { if (uart_prev && !tx) { uart_bit = 0; uart_next = cycles + bitc + bitc / 2; uart_byte = 0; } }
+    else if (cycles >= uart_next) {
+      if (uart_bit < 8) { uart_byte |= tx << uart_bit; uart_bit++; uart_next += bitc; }
+      else { uart_rx += (char)uart_byte; uart_bit = -1; }
+    }
+    uart_prev = tx;
+  }
   top->clk = 0; top->eval();
 #if VM_TRACE
   if (vcd && frame >= vcd_from && frame <= vcd_to) vcd->dump(cycles * 2);
@@ -318,6 +349,11 @@ static void usage() {
        "  --peek ADDR:N@FRAME     print N bytes of memory at FRAME\n"
        "  --ramdump FILE          write 64 KB at the end\n"
        "  --tape-out FILE         write the tape image (as recorded) at the end\n"
+       "  --uart-baud N           decode the serial TxD at N baud (default 1200), print it at the end\n"
+       "  --rxd-low FRAME         hold the serial RxD low (space) from FRAME\n"
+       "  --uart-send 'TEXT@F'    send TEXT to RxD at --uart-baud from frame F (\\r \\n \\e \\f escapes)\n"
+       "  --uart-7e1              --uart-send adds even parity in bit 7\n"
+       "  --ser-split             the Viditel 1200/75 adapter on (TxD decoded at 75, re-sent at --uart-baud)\n"
        "  --wprot                 the tape is write protected\n"
        "  --rewind FRAME          OSD Rewind tape at FRAME\n"
        "  --trace FILE[:F1[:F2]]  Z80 trace in MAME tracelog format, frames F1..F2\n"
@@ -381,6 +417,12 @@ int main(int argc, char** argv) {
     else if (a == "--peek") { auto p = split_at(next()); unsigned ad = 0, n = 16; sscanf(p.first.c_str(), "%x:%u", &ad, &n); peeks.push_back({p.second, ad, n}); }
     else if (a == "--ramdump") ramdump_path = next();
     else if (a == "--tape-out") tape_out_path = next();
+    else if (a == "--uart-baud") uart_baud = atoi(next());
+    else if (a == "--rxd-low") rxd_low_from = atoi(next());
+    else if (a == "--uart-7e1") uart_7e1 = true;
+    else if (a == "--ser-split") ser_split = true;
+    else if (a == "--uart-send") { std::string v = next(); size_t at = v.rfind('@');
+      uart_sends.push_back({atoi(v.c_str() + at + 1), v.substr(0, at)}); }
     else if (a == "--wprot") tape_wprot = true;
     else if (a == "--rewind") rewind_at = atoi(next());
     else if (a == "--trace") {
@@ -411,7 +453,7 @@ int main(int argc, char** argv) {
   if (!vcd_path.empty()) { fprintf(stderr, "--vcd needs the trace build (make vcd)\n"); return 3; }
 #endif
   top->reset = 1; top->use_ps2 = !paste_reqs.empty(); top->pc_layout = pc_layout; top->ps2_key = 0;
-  top->mem_size = mem_size; top->tape_rewind = 0; top->tape_eject = 0; top->tape_turbo = tape_turbo; top->tape_wprot = tape_wprot;
+  top->mem_size = mem_size; top->tape_rewind = 0; top->tape_eject = 0; top->tape_turbo = tape_turbo; top->tape_wprot = tape_wprot; top->ser_rxd = 1; top->ser_split = ser_split; top->ser_baud = uart_baud;
   for (int i = 0; i < 3; i++) top->key_matrix[i] = 0;
   for (int i = 0; i < 16; i++) tick();
   std::vector<uint8_t> rom = read_file(rom_path);
@@ -503,6 +545,8 @@ int main(int argc, char** argv) {
         printf("\n");
       }
       if (!tape_path.empty() && tape_at == frame) mount();
+      if (rxd_low_from == frame) top->ser_rxd = 0;
+      for (auto& u : uart_sends) if (u.frame == frame) queue_uart(u.text);
       if (rewind_at == frame) {
         top->tape_rewind = 1; for (int i = 0; i < 16; i++) tick(); top->tape_rewind = 0;
         printf("f%d tape rewound\n", frame);
@@ -547,6 +591,11 @@ int main(int argc, char** argv) {
 
   if (!png_path.empty()) save_frame(png_path);
   if (text_at_end) print_text(frame);
+  if (!uart_rx.empty()) {
+    printf("uart tx:");
+    for (unsigned char c : uart_rx) { if (c >= 32 && c < 127) printf("%c", c); else printf("<%02X>", c); }
+    printf("\n");
+  }
   if (!tape_out_path.empty()) {
     FILE* f = fopen(tape_out_path.c_str(), "wb");
     svScope sc = svGetScopeFromName("TOP.p2000t_sim"); svSetScope(sc);
