@@ -8,6 +8,8 @@ R=../software/roms
 OUT=tests/out
 mkdir -p $OUT/cas
 unzip -o -q ../software/mame_cass/pacman.zip -d $OUT/cas/ 2>/dev/null
+head -c 53760 /dev/zero > $OUT/cas/blank.cas        # a blank tape: 42 zero blocks
+head -c 1280 /dev/zero > $OUT/cas/blank1.cas         # room for one block
 
 check() {  # name, expected text, sim args...
   name=$1; want=$2; shift 2
@@ -26,4 +28,8 @@ check tape_6x   "Hoeveel spookjes" --frames 450 --mem 32 --turbo --tape $OUT/cas
 check tape_back  "motor OFF (turbo) at cell 7413 of 81696, elapsed 0:01, bar 5" --frames 140 --mem 32 --turbo --tape $OUT/cas/Pacman.cas --tape-log   # overlay follows a rewind
 check reset_reload "^f[5-8][0-9][0-9] motor FWD at cell 0 of 81696, elapsed 0:00, bar 0" --frames 900 --mem 32 --turbo --tape $OUT/cas/Pacman.cas --tape-log --reset-at 450
 check eject     "31350 bytes vrij" --frames 750 --mem 32 --turbo --tape $OUT/cas/Pacman.cas --eject 445 --reset-at 450
+check csave     "^|SAVED 42"      --frames 1000 --mem 32 --turbo --tape $OUT/cas/blank.cas --type '10 PRINT "SAVED";6*7\nCSAVE "T"\n@250' --reset-at 720   # record, then BASIC loads it at reset
+check csave_1x  "recorded block 0" --frames 1300 --mem 32 --tape $OUT/cas/blank.cas --type '10 PRINT 1\nCSAVE "T"\n@250'
+check wprot     "Geen stopje"     --frames 700 --mem 32 --turbo --tape $OUT/cas/blank.cas --wprot --type '10 PRINT 1\nCSAVE "W"\n@250'
+check tape_full "^| Cassette fout E" --frames 1100 --mem 32 --turbo --tape $OUT/cas/blank1.cas --type '10 PRINT 1\nCSAVE "A"\n@250' --type 'CSAVE "B"\n@700'   # A fills the tape, B: end of tape
 check tape_1x   "Hoeveel spookjes" --frames 1100 --mem 32 --tape $OUT/cas/Pacman.cas

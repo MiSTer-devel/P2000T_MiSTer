@@ -51,7 +51,7 @@ assign BUTTONS = 0;
 // status bits: 0 reset, [3:2] Memory (0 = 32 KB, 1 = 16 KB, 2 = 40, 3 = 80), [4] Tape speed, [6] Rewind tape (button),
 // [7] Eject tape (button),
 // [9:8] Aspect ratio, [11:10] Scale, [14:12] Scandoubler Fx, [15] Tape overlay,
-// [16] Keyboard layout, [18] Tape audio.
+// [16] Keyboard layout, [18] Tape audio, [19] Write protect tape, [20] Joysticks.
 // Machine settings (Memory) wait for Apply and reset; video, input and tape
 // rows act at once.
 //
@@ -63,7 +63,7 @@ assign BUTTONS = 0;
 localparam CONF_STR = {
 	"P2000T;;",
 	"-;",
-	"F1,CAS,Tape;",
+	"S0,CAS,Tape;",
 	"F2,BINROM,Cartridge;",
 	"F0,ROMBIN,Load ROM;",
 	"-;",
@@ -79,6 +79,8 @@ localparam CONF_STR = {
 
 	"P1O[4],Tape speed,6x,Normal;",
 	"P1-;",
+	"P1O[19],Write protect tape,Off,On;",
+	"P1-;",
 	"P1T[6],Rewind tape;",
 	"P1T[7],Eject tape;",
 
@@ -89,10 +91,13 @@ localparam CONF_STR = {
 	"P2O[15],Tape overlay,On,Off;",
 
 	"P3O[16],Keyboard,PC (US),Positional;",
+	"P3O[20],Joysticks,1 Arrows 2 Keypad,1 Keypad 2 Arrows;",
 
 	"P4O[18],Tape audio,Off,On;",
 
-	"I,Tape ready (rewound),Tape format not supported,Tape ejected;",
+	"I,Tape ready (rewound),Tape format not supported,Tape ejected,Blank tape ready (rewound);",
+	"J1,Fire;",
+	"jn,A;",
 	"v,0;",
 	"V,v",`BUILD_DATE
 };
@@ -119,6 +124,13 @@ wire   [1:0] buttons;
 wire [127:0] status;
 wire  [21:0] gamma_bus;
 wire  [10:0] ps2_key;
+wire  [31:0] joy0, joy1;
+
+wire         img_mounted, img_readonly, sd_rd, sd_wr, sd_ack, sd_buff_wr;
+wire  [63:0] img_size;
+wire  [31:0] sd_lba;
+wire   [8:0] sd_buff_addr;
+wire   [7:0] sd_buff_dout, sd_buff_din;
 
 wire         ioctl_download;
 wire  [15:0] ioctl_index;
@@ -148,6 +160,21 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 	.ps2_key           (ps2_key           ),
 	.ps2_kbd_led_use   ({2'b00, pc_layout}),     // Caps LED: the PC layout Caps Lock
 	.ps2_kbd_led_status({2'b00, caps_led} ),
+	.joystick_0        (joy0              ),
+	.joystick_1        (joy1              ),
+
+	.img_mounted       (img_mounted       ),
+	.img_readonly      (img_readonly      ),
+	.img_size          (img_size          ),
+	.sd_lba            ('{sd_lba}         ),
+	.sd_blk_cnt        ('{6'd0}           ),
+	.sd_rd             (sd_rd             ),
+	.sd_wr             (sd_wr             ),
+	.sd_ack            (sd_ack            ),
+	.sd_buff_addr      (sd_buff_addr      ),
+	.sd_buff_dout      (sd_buff_dout      ),
+	.sd_buff_din       ('{sd_buff_din}    ),
+	.sd_buff_wr        (sd_buff_wr        ),
 
 	.ioctl_download    (ioctl_download    ),
 	.ioctl_index       (ioctl_index       ),
@@ -158,10 +185,12 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 );
 
 // index 0 (boot0.rom / boot.rom / Load ROM): monitor [+ cartridge];
-// 0x40 (boot1.rom) and 2 (Cartridge): slot 1; 1: tape
+// 0x40 (boot1.rom) and 2 (Cartridge): slot 1. The tape is slot S0
+// (rtl/p2000_tape_sd.sv): loaded into the MDCR (tape_dl), recordings
+// written back.
 wire rom_dl  = ioctl_download && ioctl_index[7:0] == 8'h00;
 wire cart_dl = ioctl_download && (ioctl_index[7:0] == 8'h40 || ioctl_index[7:0] == 8'h02);
-wire tape_dl = ioctl_download && ioctl_index[5:0] == 6'd1;
+wire tape_dl;
 
 reg [15:0] cart_end = 16'h1000;
 always @(posedge clk_sys) if (ioctl_wr) begin
@@ -193,11 +222,46 @@ p2000_clocks clocks
 ///////////////////////   TAPE (MDCR)   //////////////////////////
 // The .cas image is held in block RAM (64 KB = 51 blocks; the largest of the
 // 394 p2000t/software tapes is 43 blocks). Every mount starts rewound.
+// Recording (CSAVE) writes into the image; rtl/p2000_tape_sd.sv writes the
+// changed blocks back to the file when the motor stops. A blank tape is a
+// .cas of zero blocks (releases/Blank tape.cas: 42 blocks, one side).
 // Turbo: CPU and tape 6x while the motor runs (tape-standard rule 6), Tape
 // speed read at each motor start.
 
-wire cas_fwd, cas_rev, cas_wda, cas_wdc, cas_cip, cas_bet, cas_rdc, cas_rda;
-wire tape_loaded, tape_bad, tape_moving, tape_sec, tape_sec_back, tape_total_ok;
+wire cas_fwd, cas_rev, cas_wda, cas_wdc, cas_cip, cas_bet, cas_rdc, cas_rda, cas_wen;
+wire tape_loaded, tape_bad, tape_moving, tape_sec, tape_sec_back, tape_total_ok, tape_blank;
+wire tape_dl_wr, tape_rec, tape_ro, tape_unmount;
+wire [24:0] tape_dl_addr;
+wire  [7:0] tape_dl_data, tape_h_q;
+wire [15:0] tape_h_addr;
+wire  [6:0] tape_rec_blk;
+
+p2000_tape_sd tape_sd
+(
+	.clk         (clk_sys      ),
+	.img_mounted (img_mounted  ),
+	.img_readonly(img_readonly ),
+	.img_size    (img_size     ),
+	.sd_lba      (sd_lba       ),
+	.sd_rd       (sd_rd        ),
+	.sd_wr       (sd_wr        ),
+	.sd_ack      (sd_ack       ),
+	.sd_buff_addr(sd_buff_addr ),
+	.sd_buff_dout(sd_buff_dout ),
+	.sd_buff_din (sd_buff_din  ),
+	.sd_buff_wr  (sd_buff_wr   ),
+	.dl          (tape_dl      ),
+	.dl_wr       (tape_dl_wr   ),
+	.dl_addr     (tape_dl_addr ),
+	.dl_data     (tape_dl_data ),
+	.h_addr      (tape_h_addr  ),
+	.h_q         (tape_h_q     ),
+	.rec_done    (tape_rec     ),
+	.rec_blk     (tape_rec_blk ),
+	.moving      (tape_moving  ),
+	.readonly    (tape_ro      ),
+	.unmount     (tape_unmount )
+);
 wire [24:0] tape_pos, tape_len;
 wire [15:0] tape_total;
 
@@ -208,19 +272,28 @@ p2000_mdcr mdcr
 (
 	.clk       (clk_sys          ),
 	.reset     (status[6]        ),
-	.eject     (status[7]        ),
+	.eject     (status[7] || tape_unmount),
 	.dl        (tape_dl          ),
-	.dl_wr     (tape_dl && ioctl_wr),
-	.dl_addr   (ioctl_addr[24:0] ),
-	.dl_data   (ioctl_dout       ),
+	.dl_wr     (tape_dl_wr       ),
+	.dl_addr   (tape_dl_addr     ),
+	.dl_data   (tape_dl_data     ),
 	.fwd       (cas_fwd          ),
 	.rev       (cas_rev          ),
+	.wcd       (cas_wdc          ),
+	.wda       (cas_wda          ),
+	.wprot     (status[19] || tape_ro),
 	.turbo_osd (!status[4]       ),
 	.turbo_req (turbo_req        ),
 	.cip       (cas_cip          ),
 	.bet       (cas_bet          ),
 	.rdc       (cas_rdc          ),
 	.rda       (cas_rda          ),
+	.wen       (cas_wen          ),
+	.h_addr    (tape_h_addr      ),
+	.h_q       (tape_h_q         ),
+	.rec_done  (tape_rec         ),
+	.rec_blk   (tape_rec_blk     ),
+	.blank     (tape_blank       ),
 	.loaded    (tape_loaded      ),
 	.bad_image (tape_bad         ),
 	.moving    (tape_moving      ),
@@ -250,7 +323,7 @@ always @(posedge clk_sys) begin
 	else if (tape_dl_d && !tape_dl) begin info_wait <= 1; eject_info <= 0; end
 	else if (info_wait && (tape_loaded || tape_bad)) begin
 		info_wait <= 0;
-		info <= tape_loaded ? 8'd1 : 8'd2;
+		info <= !tape_loaded ? 8'd2 : tape_blank ? 8'd4 : 8'd1;
 		info_req <= 1;
 	end
 end
@@ -270,6 +343,27 @@ p2000_keyboard #(.CLK_HZ(60000000)) keyboard
 	.caps     (caps_led    )
 );
 
+// Joysticks as the MW9 joystick module (Sanecal) and ifilot's joystick
+// cartridge: they press keys. Stick 1 = the arrow keys + Space, stick 2 =
+// keypad 8 2 4 6 + keypad 0 (Joysticks option swaps them). MiSTer joystick
+// bits: 0 right, 1 left, 2 down, 3 up, 4 fire.
+wire [31:0] joy_a = status[20] ? joy1 : joy0;   // arrows
+wire [31:0] joy_k = status[20] ? joy0 : joy1;   // keypad
+reg  [79:0] joy_matrix;
+always @(posedge clk_sys) begin
+	joy_matrix <= 80'd0;
+	joy_matrix[ 0] <= joy_a[1];   // Left    P(0,0)
+	joy_matrix[ 2] <= joy_a[3];   // Up      P(0,2)
+	joy_matrix[21] <= joy_a[2];   // Down    P(2,5)
+	joy_matrix[23] <= joy_a[0];   // Right   P(2,7)
+	joy_matrix[17] <= joy_a[4];   // Space   P(2,1)
+	joy_matrix[50] <= joy_k[3];   // keypad 8 P(6,2)
+	joy_matrix[58] <= joy_k[2];   // keypad 2 P(7,2)
+	joy_matrix[67] <= joy_k[1];   // keypad 4 P(8,3)
+	joy_matrix[64] <= joy_k[0];   // keypad 6 P(8,0)
+	joy_matrix[19] <= joy_k[4];   // keypad 0 P(2,3)
+end
+
 wire beeper, HSync, VSync, HBlank, VBlank, R, G, B;
 
 p2000t machine
@@ -284,14 +378,14 @@ p2000t machine
 	.rom_addr    (cart_dl ? ioctl_addr[14:0] + 15'h1000 : ioctl_addr[14:0]),
 	.rom_data    (ioctl_dout       ),
 	.cart_end    (cart_end         ),
-	.kbd_matrix  (kbd_matrix       ),
+	.kbd_matrix  (kbd_matrix | joy_matrix),
 	.cas_fwd     (cas_fwd          ),
 	.cas_rev     (cas_rev          ),
 	.cas_wda     (cas_wda          ),
 	.cas_wdc     (cas_wdc          ),
 	.cas_cip     (cas_cip          ),
 	.cas_bet     (cas_bet          ),
-	.cas_wen     (1'b0             ),
+	.cas_wen     (cas_wen          ),
 	.cas_rdc     (cas_rdc          ),
 	.cas_rda     (cas_rda          ),
 	.beeper      (beeper           ),
@@ -329,7 +423,7 @@ assign AUDIO_R = mix;
 
 ///////////////////////   LEDS   /////////////////////////////////
 
-assign LED_USER = ioctl_download || tape_moving;
+assign LED_USER = ioctl_download || tape_dl || tape_moving;
 
 ///////////////////////   TAPE OVERLAY   //////////////////////////
 // Status bar while the deck moves; "TYPE CLOAD <ret>" while a mounted tape
@@ -348,7 +442,7 @@ always @(posedge clk_sys) begin
 		if (tape_moving) tape_played <= 1;
 	end
 end
-wire hint_load = tape_loaded && !tape_moving && !tape_played && !hint_gone;
+wire hint_load = tape_loaded && !tape_blank && !tape_moving && !tape_played && !hint_gone;
 //                          T    Y    P    E   ' '   C    L    O    A    D   ' '  ret
 wire [175:0] txt_load = {"TYPE CLOAD ", 8'h01, 80'd0};
 

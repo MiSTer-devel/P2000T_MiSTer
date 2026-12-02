@@ -1,5 +1,34 @@
 # P2000T core status
 
+## 2026-12-02: tape saving (CSAVE) and joysticks (build 10, not yet on hardware)
+
+- MDCR recording (`rtl/p2000_mdcr.sv`): with WCD on and the motor forward,
+  each mid-cell WDA transition is a bit (monitor write_data_block: WDA = bit,
+  then ~bit, 167 us); a transition < 3/4 cell after the last one is a cell
+  boundary. Bursts are marks (AA 00 00 AA) or records (1060 bytes). A record
+  right after an existing mark replaces that block; a mark anywhere else
+  starts a block there (after the recording: appended) and the deck jumps to
+  that block's mark. Header/data go into the image, the checksum into the
+  table. Blank tape = all-zero blocks; the recording ends at the first one
+  (none of the 495 collection tapes has one). Past the capacity: BET.
+- SD slot (`rtl/p2000_tape_sd.sv`): the tape is now OSD slot S0 (MGLs:
+  `type="s" index="0"`). Mount reads the file into the image buffer; changed
+  blocks are written back (3-4 sectors each) when the motor stops. Main does
+  not grow mounted files, so a new tape is a copy of `releases/Blank tape.cas`
+  (42 blocks). Write protect tape (P1) and read-only files give WEN high.
+- Sim: CSAVE on a blank tape, reset -> BASIC loads it and prints `SAVED 42`;
+  a second program appended at 1x and loaded with `CLOAD "U"`; Pac-Man
+  CLOADed and CSAVEd as "P": blocks 5-9 have the same data as 0-4, and
+  `CLOAD "P"` + RUN gives "Hoeveel spookjes?". Write protected: "Geen
+  stopje". Full tape (and every collection .cas): "Cassette fout E", nothing
+  written. New tests csave, csave_1x, wprot, tape_full (16/16 pass).
+- Joysticks: MW9 layout, stick 1 = arrows + Space, stick 2 = keypad
+  8/2/4/6 + keypad 0; P3 Joysticks swaps them.
+- Quartus build 10: 0 errors, core clock setup +3.538 ns; RAM blocks 307
+  (was 243: the tape buffer's second read port). `~/dev2/P2000T_builds/
+  P2000T_20261202_b10.rbf`. Not yet tested on hardware: the SD write-back,
+  MGL `type="s"`, joysticks.
+
 ## 2026-12-01: F1-F3 = ZOEK / START / STOP (build 9)
 
 - mister11 (user): 15 kHz analogue output and Scandoubler Fx work, Caps

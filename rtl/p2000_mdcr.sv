@@ -1,6 +1,6 @@
 //-----------------------------------------------------------------------------
 // Philips MDCR (mini digital cassette recorder) built into the P2000T,
-// playing a .cas image (read only).
+// playing and recording a .cas image.
 //
 // The tape is generated on the fly from the image, as MAME's
 // src/lib/formats/p2000t_cas.cpp lays it out (times in bit cells of
@@ -25,7 +25,29 @@
 //
 // Motor: port 10 bit 3 forward (has priority), bit 2 reverse (MAME
 // mdcr_device::fwd/rev). BET while moving at either end of the tape.
-// Writing (WDA/WDC) is not modelled: the cassette reads as write-protected.
+//
+// Blank tape: the image's blocks are the cassette's capacity; the recording
+// is the blocks before the first one whose header and data are all zero
+// (none of the 495 p2000t/software and MAME tapes has such a block). After
+// the recording the tape is blank (no flips) up to the EOT gap.
+//
+// Recording (monitor Cassette.asm write_data_block): with WCD (port 10
+// bit 1) on and the motor forward, the monitor writes each bit as two
+// half-cells, WDA = bit then WDA = ~bit (209 T each at 2.5 MHz, 167 us a
+// bit), LSB first. Every bit has a mid-cell transition; a transition less
+// than 3/4 cell after the previous mid-cell one is a cell boundary. A burst
+// of bits between gaps is either a mark (AA 00 00 AA) or a record (AA,
+// header 32, data 1024, checksum 2, AA). Where it goes is decided by where
+// the deck is when the burst starts:
+//   in the mark gap or record of block k: a record replacing block k
+//     (monitor find_and_replace_block: it found k's mark, then writes);
+//   elsewhere: a mark for a new block at that place - after the recording
+//     it appends block n (n = blocks recorded), in a gap before block k it
+//     rewrites block k. The deck jumps to that block's mark.
+// The record's header and data go into the image (30h, 100h), the checksum
+// into the checksum table; rec_done pulses with the block so the top level
+// can write it back to the SD card. A mark past the capacity holds BET (the
+// monitor aborts: end of tape).
 //-----------------------------------------------------------------------------
 
 module p2000_mdcr #(
@@ -43,6 +65,9 @@ module p2000_mdcr #(
 
   input  logic        fwd,              // port 10 bit 3
   input  logic        rev,              // port 10 bit 2
+  input  logic        wcd,              // port 10 bit 1: write head on
+  input  logic        wda,              // port 10 bit 0: write data
+  input  logic        wprot,            // write protected (OSD / read-only file)
   input  logic        turbo_osd,        // Tape speed = turbo (read at each motor start)
   output logic        turbo_req,
 
@@ -50,6 +75,14 @@ module p2000_mdcr #(
   output logic        bet,              // at the beginning / end of the tape, moving
   output logic        rdc,              // MAME m_rdc
   output logic        rda,              // MAME m_rda
+  output logic        wen,              // the cassette can be written
+
+  // image read port for the write-back (top level), and recorded blocks
+  input  logic [AW-1:0] h_addr,
+  output logic  [7:0] h_q,
+  output logic        rec_done,         // a record has been written into block rec_blk
+  output logic  [6:0] rec_blk,
+  output logic        blank,            // nothing recorded on the tape
 
   output logic        loaded,           // a valid image is in the deck (not ejected)
   output logic        bad_image,        // size not a multiple of 1280 or too big
@@ -75,26 +108,37 @@ module p2000_mdcr #(
   localparam int CELLS_PER_SEC = 5952;
 
   // image buffer --------------------------------------------------------------
+  // port A: download and recording writes, write-back reads (h_q); port B:
+  // the checksum walker and the bit emission
   logic [7:0]  mem [0:(1<<AW)-1];
   logic [AW-1:0] rd_addr;
   logic [7:0]  rd_q;
+  logic          rec_we = 1'b0;
+  logic [AW-1:0] rec_addr;
+  logic [7:0]    rec_d;
+  wire           a_we   = (dl_wr && dl_addr < (1 << AW)) || rec_we;
+  wire [AW-1:0]  a_addr = dl_wr ? dl_addr[AW-1:0] : rec_we ? rec_addr : h_addr;
+  wire [7:0]     a_d    = dl_wr ? dl_data : rec_d;
   always_ff @(posedge clk) begin
-    if (dl_wr && dl_addr < (1 << AW)) mem[dl_addr[AW-1:0]] <= dl_data;
-    rd_q <= mem[rd_addr];
+    if (a_we) mem[a_addr] <= a_d;
+    h_q <= mem[a_addr];
   end
+  always_ff @(posedge clk) rd_q <= mem[rd_addr];
 
-  // size and block count, counted during the download
+  // size and block count (capacity), counted during the download; nblk =
+  // blocks recorded, from the checksum walker and the recording
   logic [24:0] dl_size = 25'd0;
   logic [10:0] blk_off = 11'd0;
+  logic [6:0]  cap = 7'd0;
   logic [6:0]  nblk = 7'd0;
   logic        dl_q = 1'b0;
   wire         dl_done = dl_q && !dl;
   always_ff @(posedge clk) begin
     dl_q <= dl;
-    if (dl && !dl_q) begin dl_size <= 25'd0; blk_off <= 11'd0; nblk <= 7'd0; end
+    if (dl && !dl_q) begin dl_size <= 25'd0; blk_off <= 11'd0; cap <= 7'd0; end
     else if (dl_wr) begin
       dl_size <= dl_addr + 25'd1;
-      if (blk_off == 11'd1279) begin blk_off <= 11'd0; nblk <= nblk + 7'd1; end
+      if (blk_off == 11'd1279) begin blk_off <= 11'd0; cap <= cap + 7'd1; end
       else blk_off <= blk_off + 11'd1;
     end
   end
@@ -107,6 +151,8 @@ module p2000_mdcr #(
   logic [1:0]  crc_ph = 2'd0;
   logic [15:0] crc = 16'd0;
   logic        crc_done = 1'b0;
+  logic        crc_nz = 1'b0;             // the block has a non-zero header or data byte
+  logic        crc_blank = 1'b0;          // a blank block was found
 
   function automatic logic [15:0] crc_bit(input logic [15:0] de, input logic bit_in);
     logic [7:0] e, d;
@@ -158,17 +204,24 @@ module p2000_mdcr #(
     else if (eject) inserted <= 1'b0;
   end
 
-  wire img_ok = crc_done && nblk != 0 && dl_size == {11'd0, nblk, 7'd0} * 25'd10 && dl_size <= (1 << AW);
+  wire img_ok = crc_done && cap != 0 && dl_size == {11'd0, cap, 7'd0} * 25'd10 && dl_size <= (1 << AW);
   wire valid  = img_ok && inserted;
   assign loaded    = valid;
   assign cip       = valid;
   assign bad_image = crc_done && !img_ok && dl_size != 0;
+  assign wen       = valid && !wprot;
+  assign blank     = valid && nblk == 0;
 
   wire motor = fwd | rev;
   assign moving = motor && valid;
+  wire writing = moving && fwd && wcd && wen;
+  logic wr_full = 1'b0;                 // a mark past the capacity: end of tape
   wire at_bot = seg == S_BOT && off == 14'd0;
   wire at_eot = seg == S_EOT && off == 14'(L_EOT - 1);
-  assign bet = moving && (at_bot || at_eot);
+  // while recording the tape goes on past the EOT gap (the monitor writes a
+  // 1.8 s EOT gap after the last block); a new block past the capacity is
+  // the end of the tape
+  assign bet = moving && (at_bot || (at_eot && !writing) || wr_full);
 
   // turbo: Tape speed is taken at each motor start
   logic motor_q = 1'b0, turbo_l = 1'b0;
@@ -189,25 +242,48 @@ module p2000_mdcr #(
   logic [15:0] e_crc;
   logic [12:0] sec_cnt = 13'd0;
 
+  // recorder
+  localparam int THR_CLK = CELL_CLK * 3 / 4;   // shorter: a cell boundary transition
+  localparam int GAP_CLK = CELL_CLK * 3;       // no transition this long: the burst ended
+  logic        wda_q = 1'b0;
+  logic [14:0] wt = 15'h7FFF;           // clocks since the last mid-cell transition
+  logic        burst = 1'b0, burst_rec = 1'b0;
+  logic [10:0] w_byte = 11'd0;
+  logic [2:0]  w_bit = 3'd0;
+  logic [7:0]  w_sr = 8'd0;
+  logic [6:0]  w_tgt = 7'd0;
+  logic [7:0]  w_crc_lo = 8'd0;
+  wire  [14:0] thr  = turbo_l ? 15'(THR_CLK / TURBO_N) : 15'(THR_CLK);
+  wire  [14:0] gapt = turbo_l ? 15'(GAP_CLK / TURBO_N) : 15'(GAP_CLK);
+  // block a mark starts here (before clamping to the recording's end)
+  wire  [6:0]  mark_blk = seg == S_BOT ? 7'd0 : seg == S_END ? blk + 7'd1 : seg == S_EOT ? nblk : blk;
+  wire  [6:0]  mark_tgt = mark_blk > nblk ? nblk : mark_blk;
+  wire  [AW-1:0] w_base = AW'({w_tgt, 10'd0}) + AW'({w_tgt, 8'd0});
+
   always_ff @(posedge clk) begin
     sec_tick <= 1'b0;
     sec_back <= 1'b0;
+    rec_we   <= 1'b0;
+    rec_done <= 1'b0;
 
     // checksum walker
     if (dl) begin crc_run <= 1'b0; crc_done <= 1'b0; end
     else if (dl_done) begin
-      crc_run <= nblk != 0; crc_done <= nblk == 0; crc_blk <= 7'd0; crc_idx <= 11'd0; crc_ph <= 2'd0; crc <= 16'd0;
+      crc_run <= cap != 0; crc_done <= cap == 0; crc_blk <= 7'd0; crc_idx <= 11'd0; crc_ph <= 2'd0; crc <= 16'd0;
+      crc_nz <= 1'b0; crc_blank <= 1'b0; nblk <= cap;
     end else if (crc_run) begin
       crc_ph <= crc_ph + 2'd1;
       if (crc_ph == 2'd0) rd_addr <= crc_addr;
       if (crc_ph == 2'd3) begin
         if (crc_idx == 11'd1055) begin
           crc_tab[crc_blk] <= crc_byte(crc, rd_q);
-          crc <= 16'd0; crc_idx <= 11'd0;
-          if (crc_blk == nblk - 7'd1) begin crc_run <= 1'b0; crc_done <= 1'b1; end
+          crc <= 16'd0; crc_idx <= 11'd0; crc_nz <= 1'b0;
+          if (!crc_blank && !(crc_nz || rd_q != 8'd0)) begin crc_blank <= 1'b1; nblk <= crc_blk; end
+          if (crc_blk == cap - 7'd1) begin crc_run <= 1'b0; crc_done <= 1'b1; end
           else crc_blk <= crc_blk + 7'd1;
         end else begin
           crc <= crc_byte(crc, rd_q); crc_idx <= crc_idx + 11'd1;
+          if (rd_q != 8'd0) crc_nz <= 1'b1;
         end
       end
     end
@@ -231,7 +307,7 @@ module p2000_mdcr #(
             if (off == seg_len(seg) - 14'd1) begin
               off <= 14'd0;
               case (seg)
-                S_BOT: seg <= S_BOB;
+                S_BOT: seg <= (nblk == 7'd0) ? S_EOT : S_BOB;
                 S_END: if (blk == nblk - 7'd1) seg <= S_EOT; else begin seg <= S_BOB; blk <= blk + 7'd1; end
                 default: seg <= seg + 3'd1;
               endcase
@@ -246,7 +322,8 @@ module p2000_mdcr #(
               case (seg)
                 S_BOB: if (blk == 7'd0) begin seg <= S_BOT; off <= 14'(L_BOT - 1); end
                        else begin seg <= S_END; blk <= blk - 7'd1; off <= 14'(L_END - 1); end
-                S_EOT: begin seg <= S_END; off <= 14'(L_END - 1); end
+                S_EOT: if (nblk == 7'd0) begin seg <= S_BOT; off <= 14'(L_BOT - 1); end
+                       else begin seg <= S_END; off <= 14'(L_END - 1); end
                 default: begin seg <= seg - 3'd1; off <= seg_len(seg - 3'd1) - 14'd1; end
               endcase
             end else off <= off - 14'd1;
@@ -283,13 +360,60 @@ module p2000_mdcr #(
       rda <= e_fwd ? ~v[e_bit] : v[e_bit];
       emit <= 3'd0;
     end
+
+    // recorder (after the stepping: a new block's mark moves the deck)
+    wda_q <= wda;
+    if (!writing) begin
+      burst <= 1'b0; wt <= 15'h7FFF;
+      if (!moving) wr_full <= 1'b0;
+    end else begin
+      if (wt != 15'h7FFF) wt <= wt + 15'd1;
+      if (wda != wda_q && (!burst || wt >= thr)) begin : mid_cell
+        logic       b;
+        logic [7:0] v;
+        b = ~wda;                         // first half = the bit, second half = ~bit
+        v = {b, w_sr[7:1]};
+        wt <= 15'd0;
+        if (!burst) begin
+          burst <= 1'b1; w_byte <= 11'd0; w_bit <= 3'd1; w_sr <= {b, 7'd0};
+          if ((seg == S_MGP || seg == S_REC) && blk < nblk) begin
+            burst_rec <= 1'b1; w_tgt <= blk;            // record after an existing mark
+          end else begin
+            burst_rec <= 1'b0;                          // a mark: block mark_tgt starts here
+            if (mark_tgt >= cap) wr_full <= 1'b1;
+            else begin
+              w_tgt <= mark_tgt;
+              if (mark_tgt == nblk) nblk <= nblk + 7'd1;
+              seg <= S_MRK; off <= 14'd0; blk <= mark_tgt;
+              pos <= 25'(L_BOT) + 25'(L_BOB) + mark_tgt * 25'(L_BLK);
+            end
+          end
+        end else begin
+          w_sr <= v; w_bit <= w_bit + 3'd1;
+          if (w_bit == 3'd7) begin
+            w_byte <= w_byte + 11'd1;
+            if (burst_rec) begin
+              if (w_byte >= 11'd1 && w_byte <= 11'd1056) begin
+                rec_we <= 1'b1; rec_d <= v;
+                rec_addr <= w_base + (w_byte <= 11'd32 ? AW'(11'h30 + w_byte - 11'd1) : AW'(11'h100 + w_byte - 11'd33));
+              end
+              if (w_byte == 11'd1057) w_crc_lo <= v;
+              if (w_byte == 11'd1058) crc_tab[w_tgt] <= {v, w_crc_lo};
+              if (w_byte == 11'd1059) begin rec_done <= 1'b1; rec_blk <= w_tgt; end
+            end
+          end
+        end
+      end else if (burst && wt >= gapt) burst <= 1'b0;
+    end
   end
 
   // total time in seconds, once per download
   logic [24:0] tot_left = 25'd0;
   logic        tot_run = 1'b0;
+  logic [6:0]  tot_nblk = 7'd0;
   always_ff @(posedge clk) begin
-    if (dl) begin total_ok <= 1'b0; tot_run <= 1'b0; end
+    tot_nblk <= nblk;
+    if (dl || (total_ok && tot_nblk != nblk)) begin total_ok <= 1'b0; tot_run <= 1'b0; end
     else if (crc_done && img_ok && !total_ok && !tot_run) begin tot_left <= total; total_sec <= 16'd0; tot_run <= 1'b1; end
     else if (tot_run) begin
       if (tot_left >= 25'(CELLS_PER_SEC)) begin tot_left <= tot_left - 25'(CELLS_PER_SEC); total_sec <= total_sec + 16'd1; end

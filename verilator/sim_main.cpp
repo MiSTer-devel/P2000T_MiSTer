@@ -39,6 +39,9 @@ static VerilatedVcdC* vcd = nullptr;
 static int vcd_from = -1, vcd_to = -1;
 
 // ---------------------------------------------------------------- options
+static std::string tape_out_path;
+static bool tape_wprot = false;
+static int rewind_at = -1;
 static std::string rom_path, cart_path, tape_path, outdir = "out", png_path, trace_path, stop_text, wav_path, ramdump_path;
 static int run_frames = 0, every = 0, trace_from = 0, trace_to = 1 << 30, mem_size = 0;
 static std::set<int> shots, text_frames;
@@ -95,6 +98,11 @@ static void save_frame(const std::string& path) {
 }
 
 // ---------------------------------------------------------------- memory / screen
+static uint8_t tape_rd(unsigned a) {
+  static svScope sc = nullptr;
+  if (!sc) { sc = svGetScopeFromName("TOP.p2000t_sim"); svSetScope(sc); }
+  return (uint8_t)sim_tape_peek(a & 0xFFFF);
+}
 static uint8_t mem_rd(unsigned a) {
   static svScope sc = nullptr;
   if (!sc) { sc = svGetScopeFromName("TOP.p2000t_sim"); svSetScope(sc); }
@@ -309,6 +317,9 @@ static void usage() {
        "  --stop-after-motor N    stop N frames after the tape motor last went off\n"
        "  --peek ADDR:N@FRAME     print N bytes of memory at FRAME\n"
        "  --ramdump FILE          write 64 KB at the end\n"
+       "  --tape-out FILE         write the tape image (as recorded) at the end\n"
+       "  --wprot                 the tape is write protected\n"
+       "  --rewind FRAME          OSD Rewind tape at FRAME\n"
        "  --trace FILE[:F1[:F2]]  Z80 trace in MAME tracelog format, frames F1..F2\n"
        "  --vcd FILE:F1:F2        VCD of frames F1..F2 (make vcd build)\n"
        "  --io-log                log I/O writes (frame, port, data)\n"
@@ -369,6 +380,9 @@ int main(int argc, char** argv) {
     else if (a == "--stop-after-motor") stop_after_motor = atoi(next());
     else if (a == "--peek") { auto p = split_at(next()); unsigned ad = 0, n = 16; sscanf(p.first.c_str(), "%x:%u", &ad, &n); peeks.push_back({p.second, ad, n}); }
     else if (a == "--ramdump") ramdump_path = next();
+    else if (a == "--tape-out") tape_out_path = next();
+    else if (a == "--wprot") tape_wprot = true;
+    else if (a == "--rewind") rewind_at = atoi(next());
     else if (a == "--trace") {
       std::string s = next(); size_t c = s.find(':');
       if (c != std::string::npos) {
@@ -397,7 +411,7 @@ int main(int argc, char** argv) {
   if (!vcd_path.empty()) { fprintf(stderr, "--vcd needs the trace build (make vcd)\n"); return 3; }
 #endif
   top->reset = 1; top->use_ps2 = !paste_reqs.empty(); top->pc_layout = pc_layout; top->ps2_key = 0;
-  top->mem_size = mem_size; top->tape_rewind = 0; top->tape_eject = 0; top->tape_turbo = tape_turbo;
+  top->mem_size = mem_size; top->tape_rewind = 0; top->tape_eject = 0; top->tape_turbo = tape_turbo; top->tape_wprot = tape_wprot;
   for (int i = 0; i < 3; i++) top->key_matrix[i] = 0;
   for (int i = 0; i < 16; i++) tick();
   std::vector<uint8_t> rom = read_file(rom_path);
@@ -471,6 +485,7 @@ int main(int argc, char** argv) {
       fflush(stdout);
     }
     prev_motor = motor;
+    if (top->tape_rec) { printf("f%d recorded block %u\n", frame, (unsigned)top->tape_rec_blk); fflush(stdout); }
 
     bool vs = top->VSync;
     if (vs && !prev_vs) {
@@ -488,6 +503,10 @@ int main(int argc, char** argv) {
         printf("\n");
       }
       if (!tape_path.empty() && tape_at == frame) mount();
+      if (rewind_at == frame) {
+        top->tape_rewind = 1; for (int i = 0; i < 16; i++) tick(); top->tape_rewind = 0;
+        printf("f%d tape rewound\n", frame);
+      }
       if (eject_at == frame) {
         top->tape_eject = 1; for (int i = 0; i < 16; i++) tick(); top->tape_eject = 0;
         printf("f%d tape ejected (loaded %d)\n", frame, top->tape_loaded);
@@ -528,6 +547,13 @@ int main(int argc, char** argv) {
 
   if (!png_path.empty()) save_frame(png_path);
   if (text_at_end) print_text(frame);
+  if (!tape_out_path.empty()) {
+    FILE* f = fopen(tape_out_path.c_str(), "wb");
+    svScope sc = svGetScopeFromName("TOP.p2000t_sim"); svSetScope(sc);
+    unsigned n = (unsigned)sim_tape_cap() * 1280;
+    if (f) { for (unsigned a = 0; a < n; a++) fputc(tape_rd(a), f); fclose(f); }
+    printf("tape out: %s, %u bytes, %d blocks recorded\n", tape_out_path.c_str(), n, sim_tape_nblk());
+  }
   if (!ramdump_path.empty()) {
     FILE* f = fopen(ramdump_path.c_str(), "wb");
     if (f) { for (unsigned a = 0; a < 0x10000; a++) fputc(mem_rd(a), f); fclose(f); }

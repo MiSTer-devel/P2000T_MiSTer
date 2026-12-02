@@ -26,6 +26,7 @@ module p2000t_sim (
   input               tape_rewind,
   input               tape_eject,
   input               tape_turbo,       // OSD Tape speed = turbo
+  input               tape_wprot,       // write protect
   output              turbo_active,
   output              tape_fwd,
   output              tape_rev,
@@ -35,6 +36,8 @@ module p2000t_sim (
   output       [24:0] tape_len,
   output       [15:0] tape_elapsed,     // the overlay's elapsed time, BCD m:ss
   output       [6:0]  tape_fill,        // the overlay's bar, 0..64
+  output              tape_rec,         // a record was written (block tape_rec_blk)
+  output       [6:0]  tape_rec_blk,
 
   output              R, G, B,
   output              HSync, VSync, HBlank, VBlank,
@@ -71,14 +74,32 @@ module p2000t_sim (
   end
 
   // MDCR
-  wire cas_fwd, cas_rev, cas_wda, cas_wdc, cas_cip, cas_bet, cas_rdc, cas_rda;
+  wire cas_fwd, cas_rev, cas_wda, cas_wdc, cas_cip, cas_bet, cas_rdc, cas_rda, cas_wen;
   p2000_mdcr mdcr (
     .clk(clk), .reset(tape_rewind), .eject(tape_eject), .dl(tape_dl), .dl_wr(dl_wr && tape_dl), .dl_addr(dl_addr),
-    .dl_data(dl_data), .fwd(cas_fwd), .rev(cas_rev), .turbo_osd(tape_turbo), .turbo_req(turbo_req),
-    .cip(cas_cip), .bet(cas_bet), .rdc(cas_rdc), .rda(cas_rda),
+    .dl_data(dl_data), .fwd(cas_fwd), .rev(cas_rev), .wcd(cas_wdc), .wda(cas_wda), .wprot(tape_wprot),
+    .turbo_osd(tape_turbo), .turbo_req(turbo_req),
+    .cip(cas_cip), .bet(cas_bet), .rdc(cas_rdc), .rda(cas_rda), .wen(cas_wen),
+    .h_addr(16'd0), .h_q(), .rec_done(rec_done), .rec_blk(rec_blk), .blank(),
     .loaded(tape_loaded), .bad_image(tape_bad), .moving(), .sec_tick(sec_tick), .sec_back(sec_back),
     .position(tape_pos), .length(tape_len), .total_sec(), .total_ok());
   wire sec_tick, sec_back;
+  wire rec_done;
+  wire [6:0] rec_blk;
+  assign tape_rec = rec_done;
+  assign tape_rec_blk = rec_blk;
+  export "DPI-C" function sim_tape_peek;
+  function int sim_tape_peek(input int a);
+    return int'(mdcr.mem[a[15:0]]);
+  endfunction
+  export "DPI-C" function sim_tape_cap;
+  function int sim_tape_cap();
+    return int'(mdcr.cap);
+  endfunction
+  export "DPI-C" function sim_tape_nblk;
+  function int sim_tape_nblk();
+    return int'(mdcr.nblk);
+  endfunction
 
   // the overlay's status word (rtl/p2000_tape_overlay.sv): elapsed time only
   wire [223:0] ov_status;
@@ -106,7 +127,7 @@ module p2000t_sim (
     .cart_end(cart_end),
     .kbd_matrix(use_ps2 ? ps2_matrix : key_matrix),
     .cas_fwd(cas_fwd), .cas_rev(cas_rev), .cas_wda(cas_wda), .cas_wdc(cas_wdc),
-    .cas_cip(cas_cip), .cas_bet(cas_bet), .cas_wen(1'b0), .cas_rdc(cas_rdc), .cas_rda(cas_rda),
+    .cas_cip(cas_cip), .cas_bet(cas_bet), .cas_wen(cas_wen), .cas_rdc(cas_rdc), .cas_rda(cas_rda),
     .beeper(beeper),
     .vid_r(R), .vid_g(G), .vid_b(B), .hsync(HSync), .vsync(VSync), .hblank(HBlank), .vblank(VBlank),
     .dbg_a(cpu_a), .dbg_di(cpu_di), .dbg_do(cpu_do), .dbg_m1_n(cpu_m1_n), .dbg_mreq_n(cpu_mreq_n),

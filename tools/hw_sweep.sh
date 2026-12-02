@@ -20,7 +20,7 @@ while IFS= read -r t; do
   q=$(printf '%s' "$t" | sed "s/'/'\\\\''/g")                  # for the remote shell
   x=$(printf '%s' "$t" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/"/\&quot;/g')   # for the MGL
   size=$(ssh -n root@$MISTER "stat -c %s '/media/fat/games/P2000T/$q'")
-  printf '<mistergamedescription>\n  <rbf>%s</rbf>\n  <file delay="2" type="f" index="1" path="../../../../media/fat/games/P2000T/%s"/>\n</mistergamedescription>\n' "$RBF" "$x" |
+  printf '<mistergamedescription>\n  <rbf>%s</rbf>\n  <file delay="2" type="s" index="0" path="../../../../media/fat/games/P2000T/%s"/>\n</mistergamedescription>\n' "$RBF" "$x" |
     ssh root@$MISTER "cat > /media/fat/_Development/p2000t_sweep_tape.mgl; echo 'load_core /media/fat/_Development/p2000t_sweep_tape.mgl' > /dev/MiSTer_cmd"
   # core load + mount ~6 s, BASIC start, then about 700 bytes/s at 6x; the
   # first program is usually only part of the tape, so cap the wait.

@@ -37,16 +37,18 @@ boot.rom`). Without a cartridge the monitor waits for a tape.
 
 | Row | Page | Values | Notes |
 |---|---|---|---|
-| Tape | top | `.cas` | the MDCR; every mount starts rewound |
+| Tape | top | `.cas` | the MDCR (slot S0: recordings are written back to the file); every mount starts rewound |
 | Cartridge | top | `.bin`/`.rom` | slot 1 (1000-4FFF); resets the machine |
 | Load ROM | top | `.rom`/`.bin` | monitor (4 KB) or monitor + cartridge (20 KB); resets |
 | Memory | top | 32 KB (default), 16 KB, 40 KB, 80 KB | 16 KB: RAM 6000-9FFF; 32 KB: + A000-DFFF; 40 KB: + E000-FFFF; 80 KB: E000 is six 8 KB banks (`OUT (94h),n`) |
-| Tape speed | P1 Machine | 6x, Normal | CPU and tape 6x while the motor runs; taken at each motor start |
+| Tape speed | P1 Machine | 6x, Normal | CPU and tape 6x while the motor runs (also when saving); taken at each motor start |
+| Write protect tape | P1 Machine | Off, On | On: `CSAVE` stops with "Geen stopje", as with the tab broken out |
 | Rewind tape | P1 Machine | button | |
 | Eject tape | P1 Machine | button | empties the deck until the next mount, so a reset gives plain BASIC |
 | Aspect ratio, Scale, Scandoubler Fx | P2 Video | standard | |
 | Tape overlay | P2 Video | On, Off | status bar while the deck moves, `TYPE CLOAD ↵` while a fresh tape waits |
 | Keyboard | P3 Input | PC (US), Positional | see below |
+| Joysticks | P3 Input | 1 Arrows 2 Keypad, 1 Keypad 2 Arrows | see below |
 | Tape audio | P4 Audio | Off, On | the tape's read clock while the deck moves |
 
 Memory waits for **Apply and reset**; the others act at once.
@@ -65,8 +67,34 @@ with the 32-byte block header at 30h, then 1024 data bytes). The core rebuilds
 the real tape from it (gaps, marks, phase-encoded bits at 168 µs, checksums)
 and the monitor ROM reads it with its own routines, as on the real machine.
 Up to 64 KB (51 blocks; the largest tape in the p2000t/software collection
-is 43). Saving (`CSAVE`) is not supported yet: the cassette reads as
-write-protected.
+is 43).
+
+## Saving to tape
+
+`CSAVE "name"` ↵ records on the mounted tape, at either tape speed, and the
+changed blocks are written back to the `.cas` file when the motor stops.
+MiSTer can't make a mounted file longer, so the file's size is the
+cassette's length: to start a new tape, **copy** `releases/Blank tape.cas`
+(42 empty blocks, one side of a real cassette) to `games/P2000T/` under a
+new name and mount the copy. `CSAVE` appends after the last program, like
+the real recorder; with no room left it stops with "Cassette fout E" (the
+`.cas` files from the collections are full: nothing can be added to them).
+**Write protect tape** On keeps any tape as it is.
+
+In the image a blank block is all zeros: the recording is the blocks before
+the first blank one.
+
+## Joysticks
+
+As the period MW9 joystick module and ifilot's joystick cartridge, a
+joystick presses keys, so every game played with these keys works with it:
+
+| | stick 1 | stick 2 |
+|---|---|---|
+| up, down, left, right | arrow keys | keypad 8, 2, 4, 6 |
+| fire | Space | keypad 0 |
+
+**Joysticks** swaps the two.
 
 ## Keyboard
 
