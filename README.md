@@ -46,7 +46,8 @@ boot.rom`). Without a cartridge the monitor waits for a tape.
 | Load ROM | top | `.rom`/`.bin` | monitor (4 KB) or monitor + cartridge (20 KB); resets |
 | Model | top | P2000T, P2000M | P2000M: 80 x 24 monochrome video board (needs `boot2.rom`) |
 | Memory | top | 32 KB (default), 16 KB, 40 KB, 80 KB | 16 KB: RAM 6000-9FFF; 32 KB: + A000-DFFF; 40 KB: + E000-FFFF; 80 KB: E000 is six 8 KB banks (`OUT (94h),n`) |
-| Disk drives | top | Off, On | the extension board's floppy controller and CTC; On forces 80 KB |
+| Disk drives | top | Off, On | the extension board's floppy controller and CTC; On forces 80 KB (the Memory row then reads "Memory: 80 KB") |
+| CP/M co-board | top (Disk drives On) | Off, On | ifilot's P2000M CP/M co-board and the MultiWare RAM disk; see CP/M |
 | Tape speed | P1 Machine | 6x, Normal | CPU and tape 6x while the motor runs (also when saving); taken at each motor start |
 | Write protect tape | P1 Machine | Off, On | On: `CSAVE` stops with "Geen stopje", as with the tab broken out |
 | Serial | P1 Machine | Direct, Viditel 1200/75 | see Serial port |
@@ -61,7 +62,7 @@ boot.rom`). Without a cartridge the monitor waits for a tape.
 | Joysticks | P3 Input | 1 Arrows 2 Keypad, 1 Keypad 2 Arrows | see below |
 | Tape audio | P4 Audio | Off, On | the tape's read clock while the deck moves |
 
-Model, Memory and Disk drives wait for **Apply and reset**; the others act at once.
+Model, Memory, Disk drives and CP/M co-board wait for **Apply and reset**; the others act at once.
 
 ## Loading a tape
 
@@ -225,6 +226,28 @@ it is. `FILES` on the Disk BASIC system disk itself gives "Disk I/O error":
 that disk has no directory (and `SAVE` refuses `volorg.dsk`, whose first
 entry starts like a system disk).
 
+## CP/M
+
+**CP/M co-board = On** (with Disk drives On) adds Ivo Filot's CP/M
+co-board for the P2000M ([p2000m-cpm-coboard](https://github.com/ifilot/p2000m-cpm-coboard),
+CPLD revision 0.7) and the MultiWare RAM disk. Writing a value with bit 7
+set to port 20h switches the CPU to the CP/M memory map: the machine's RAM
+from 0000, 16 KB of the board's own RAM at A000-DFFF, the cartridge's
+second 4 KB at E000 and the video RAM at F000. Bit 0 together with A13-A11
+opens one of seven more 16 KB banks at 4000-7FFF (`LD A,81h|(n<<3)`,
+`OUT (20h),A`). The RAM disk (256 KB, ports 95-97) lives in the MiSTer's
+DDR3.
+
+Set Model = P2000M, Disk drives = On, CP/M co-board = On, Apply and reset,
+then mount the pair below. The cartridges and disks come from
+[ifilot/p2000m-emulator](https://github.com/ifilot/p2000m-emulator)
+(`assets/software/`); rename the disk `.bin` files to `.dsk`.
+
+| CP/M | Cartridge | Drive 1 | How |
+|---|---|---|---|
+| Philips MCPM 2.2 (56K, BIOS 3.1) | `mcpm.bin` | `mcpm_system.bin` | `BOOT:` ↵, then `A>`: `DIR`, `STAT`, `PIP`, `ED`, `DDT`, `ASM`; A: is the floppy |
+| NBIOS / P2DOS / ZCPR2 (F. Nater, Seeters) | `cpm_nater.bin` | `cpm_seeters_system.bin` | boots to `A>`; A: is the RAM disk (empty after loading the core) |
+
 ## Keyboard
 
 - **PC (US)**: keys type what is printed on a US keyboard; symbols the P2000
@@ -278,6 +301,7 @@ scroll register (first column, bit 7 blanks the display).
 | tape overlay | `rtl/p2000_tape_overlay.sv` | VG5000 / SVI-328 cores |
 | P2000M video | `rtl/p2000m_video.sv` | Field Support Manual §3.2, ifilot p2000m video measurements (`docs/p2000m-spec.md`) |
 | floppy controller, CTC | `rtl/p2000_fdc.sv`, `rtl/p2000_ctc.sv` | Field Support Manual §3.3, M2200 manual, monitor / JWSDOS / PDOS disassemblies (`docs/disk-spec.md`) |
+| CP/M co-board, RAM disk | `rtl/p2000t.sv`, `rtl/p2000_ramdisk.sv` | ifilot p2000m-emulator (`docs/bank-switching.md`, `technical-notes.md`, `p2000_machine.cpp`) |
 
 The 20 ms interrupt: the SAA5020's DEW window sets a latch while port 10h
 bit 6 (KBIEN) is 1; writing KBIEN = 0 clears it (the monitor's keyscan at
@@ -286,9 +310,8 @@ test stays in IM 1; with it the tick clocks CTC channel 3 and the monitor
 uses IM 2.
 
 Not modelled: the black glitches the real video shows when the CPU and the
-display fetch collide (and the P2000M's video wait states); the P2000M CP/M
-co-board and ifilot's SD-card cartridge; a printer (LPRINT goes to the
-serial port).
+display fetch collide (and the P2000M's video wait states); ifilot's
+SD-card cartridge; a printer (LPRINT goes to the serial port).
 
 ## Simulator
 

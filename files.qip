@@ -8,6 +8,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000m_video.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000_mdcr.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000_ctc.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000_fdc.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000_ramdisk.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000_tape_sd.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000_serial_split.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/p2000_keyboard.sv

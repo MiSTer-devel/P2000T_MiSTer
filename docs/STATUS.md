@@ -1,5 +1,25 @@
 # P2000T core status
 
+## 2026-12-02: CP/M co-board, RAM disk (build 18)
+
+- Hardware test of builds 16/17 on mister14: P2000M boots and types, Disk
+  BASIC 1.6 UK boots on T and M, SAVE/FILES/LOAD/RUN on drive B, the image
+  written back to the SD. Build 17: OSD drive rows used `h1` (shown while
+  the bit is set) where `H1` was meant.
+- OSD: with Disk drives On the Memory row is replaced by "Memory: 80 KB".
+- CP/M co-board (ifilot p2000m-cpm-coboard rev 0.7): OSD CP/M co-board
+  (Disk drives On). Port 20-2F write latches D7 CP/M map, D0 window, A13-A11
+  bank; every memory access goes through the remap (`ma` in
+  `rtl/p2000t.sv`); 128 KB board RAM in block RAM.
+- MultiWare RAM disk (ports 95-97, 256 KB) in DDR3 at 3000_0000
+  (`rtl/p2000_ramdisk.sv`: posted writes, the next byte fetched ahead);
+  the sim has a DDR3 model.
+- FDC: no polling INT after the reset any more (MCPM missed its
+  Recalibrate INT edge behind it; docs/disk-spec.md).
+- Sim: Philips MCPM 2.2 boots to `A>`, DIR / STAT / SAVE (written back);
+  Nater NBIOS/P2DOS/ZCPR2 boots, A: = RAM disk, SAVE / DIR; a DDT program
+  shows window banks 1 and 2 apart and the RAM under them kept.
+
 ## 2026-12-02: RAM fix, P2000M, disk drives (builds 14-16, simulation only)
 
 - Block RAM: Quartus copied an inferred RAM once per read port when one port

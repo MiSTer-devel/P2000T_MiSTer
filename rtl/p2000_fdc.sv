@@ -252,8 +252,12 @@ module p2000_fdc #(
     b_we <= 1'b0;
     if (fres) begin
       ph <= P_IDLE; int_res <= 1'b0; drq <= 1'b0; seeking <= 4'd0;
-      int_seek <= !reset;                    // the polling interrupt after the reset
-      seek_st0 <= 8'hC0; seek_unit <= 2'd0;
+      // No polling interrupt after the reset: the drive motors are off
+      // then, so READY does not change (ifilot p2000m-emulator raises none
+      // either). MCPM programs CTC ch0 after enabling the controller and
+      // waits for its Recalibrate's INT edge; a pending polling INT would
+      // hide that edge. The monitor accepts 80 from Sense Interrupt.
+      int_seek <= 1'b0;
       need_load <= 1'b0;
     end else begin
       if (need_load && sst == S_RD) need_load <= 1'b0;

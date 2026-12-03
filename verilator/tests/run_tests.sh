@@ -52,4 +52,12 @@ check disk_volorg "D I S K    U T I L I T Y" --frames 1900 $DB --fd2 $OUT/fd/vol
 head -c 143360 /dev/zero > $OUT/fd/blank.dsk
 check disk_save "^|FROM DISK 42"  --frames 2300 $DB --fd2 $OUT/fd/blank.dsk --type '\n@620' --type '\n@700' --type 'SYSTEM B\n@950' --type '10 PRINT "FROM DISK";6*7\nSAVE"HELLO"\n@1100' --type 'NEW\nLOAD"HELLO"\n@1700' --type 'RUN\n@2000'   # Write Data (TC mid-sector), then read back
 check jws_index "Tetris"          --frames 1100 --fd1 $OUT/fd/jws-sytem.dsk --type 'DEFUSR=5:?USR(0)\n@300' --key enter@800:4   # JWSDOS 5.0, 40 tracks double sided
+C=../refs/emulators/ifilot_p2000m-emulator/assets/software
+cp $C/disks/mcpm_system.bin $OUT/fd/mcpm.dsk && cp $C/disks/cpm_seeters_system.bin $OUT/fd/seeters.dsk
+CP="$M --coboard --cart $C/cartridges/mcpm.bin --fd1 $OUT/fd/mcpm.dsk --key enter@220:6"
+check cpm_mcpm  "^|A: PIP      COM : STAT     COM" --frames 950 $CP --type 'DIR\n@720'   # Philips MCPM 2.2 in the co-board map, BOOT: then Return
+check cpm_save  "TEST     COM"    --frames 1150 $CP --type 'SAVE 4 TEST.COM\n@720' --type 'DIR\n@950'   # CP/M writes to the floppy
+check cpm_nater "^|X       .COM"  --frames 1000 $M --coboard --cart $C/cartridges/cpm_nater.bin --fd1 $OUT/fd/seeters.dsk --type 'SAVE 2 X.COM\n@450' --type 'DIR\n@700'   # NBIOS/P2DOS/ZCPR2, A: = the RAM disk (ports 95-97, DDR3)
+BANK='A100\nMVI A,33\nSTA 4000\nMVI A,89\nOUT 20\nMVI A,55\nSTA 4000\nMVI A,91\nOUT 20\nMVI A,AA\nSTA 4000\nMVI A,89\nOUT 20\nLDA 4000\nSTA 200\nMVI A,91\nOUT 20\nLDA 4000\nSTA 201\nMVI A,80\nOUT 20\nLDA 4000\nSTA 202\nRST 7\n\nG100\nD200,20F\n'
+check cpm_bank  "^|0200 55 AA 33" --frames 4200 $CP --type 'DDT\n@720' --type "$BANK@900"   # co-board window 4000-7FFF: banks 1 and 2 apart, the RAM under it kept
 check tape_1x   "Hoeveel spookjes" --frames 1100 --mem 32 --tape $OUT/cas/Pacman.cas

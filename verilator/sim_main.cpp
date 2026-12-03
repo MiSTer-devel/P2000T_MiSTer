@@ -65,7 +65,7 @@ static int rewind_at = -1;
 static std::string rom_path, cart_path, tape_path, outdir = "out", png_path, trace_path, stop_text, wav_path, ramdump_path;
 static bool model_m = false; static std::string charrom_path;
 // floppies: images served like hps_io (one 4 KB request per track)
-static bool disk_en = false, fd_wprot = false;
+static bool disk_en = false, fd_wprot = false, coboard_en = false;
 static std::string fd_path[2];
 static std::vector<uint8_t> fd_img[2];
 static bool fd_dirty[2] = {false, false};
@@ -393,6 +393,7 @@ static void usage() {
        "  --disk                  extension board on (CTC + floppy controller; forces 80 KB)\n"
        "  --fd1 FILE / --fd2 FILE drive 1 / 2 image (raw .dsk; implies --disk); written back to FILE.out\n"
        "  --fd-wprot              the floppies are write protected\n"
+       "  --coboard               CP/M co-board (implies --disk)\n"
        "  --charrom FILE          P2000M character ROM (3 KB, boot2.rom)\n");
 }
 static std::pair<std::string, int> split_at(const std::string& s) {
@@ -474,6 +475,7 @@ int main(int argc, char** argv) {
     else if (a == "--wav") wav_path = next();
     else if (a == "--model-m") model_m = true;
     else if (a == "--disk") disk_en = true;
+    else if (a == "--coboard") { coboard_en = true; disk_en = true; }
     else if (a == "--fd1") { fd_path[0] = next(); disk_en = true; }
     else if (a == "--fd2") { fd_path[1] = next(); disk_en = true; }
     else if (a == "--fd-wprot") fd_wprot = true;
@@ -494,7 +496,7 @@ int main(int argc, char** argv) {
 #endif
   top->reset = 1; top->use_ps2 = !paste_reqs.empty(); top->pc_layout = pc_layout; top->ps2_key = 0;
   if (disk_en) mem_size = 3;
-  top->mem_size = mem_size; top->model_m = model_m; top->disk_en = disk_en; top->fd_wprot = fd_wprot;
+  top->mem_size = mem_size; top->model_m = model_m; top->disk_en = disk_en; top->coboard_en = coboard_en; top->fd_wprot = fd_wprot;
   top->fd_ack = 0; top->fd_buff_wr = 0; top->fd_mounted = 0; top->tape_rewind = 0; top->tape_eject = 0; top->tape_turbo = tape_turbo; top->tape_wprot = tape_wprot; top->ser_rxd = 1; top->ser_split = ser_split; top->ser_baud = uart_baud;
   for (int i = 0; i < 3; i++) top->key_matrix[i] = 0;
   for (int i = 0; i < 16; i++) tick();

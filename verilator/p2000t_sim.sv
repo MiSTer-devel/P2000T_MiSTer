@@ -19,6 +19,7 @@ module p2000t_sim (
   input        [1:0]  mem_size,
   input               model_m,          // P2000M
   input               disk_en,          // extension board (CTC + FDC)
+  input               coboard_en,       // CP/M co-board
   input        [1:0]  fd_mounted,
   input               fd_readonly,
   input        [63:0] fd_size,
@@ -141,12 +142,35 @@ module p2000t_sim (
   p2000_keyboard keyboard (.clk(clk), .reset(reset), .pc_layout(pc_layout), .ps2_key(ps2_key),
                            .matrix(ps2_matrix));
 
+  // DDR3 model for the RAM disk: 256 KB at 3000_0000, read data 4 clocks later
+  wire [28:0] ddr_addr;
+  wire        ddr_rd, ddr_we;
+  wire [63:0] ddr_din;
+  wire [7:0]  ddr_be;
+  logic [63:0] ddr_dout = 64'd0;
+  logic        ddr_dout_ready = 1'b0;
+  logic [63:0] ddr_mem [0:32767];
+  logic [3:0]  ddr_lat = 4'd0;
+  logic [14:0] ddr_ra = 15'd0;
+  initial for (int i = 0; i < 32768; i++) ddr_mem[i] = 64'd0;
+  always_ff @(posedge clk) begin
+    ddr_dout_ready <= 1'b0;
+    if (ddr_we) for (int i = 0; i < 8; i++) if (ddr_be[i]) ddr_mem[ddr_addr[14:0]][i*8 +: 8] <= ddr_din[i*8 +: 8];
+    if (ddr_rd) begin ddr_lat <= 4'd4; ddr_ra <= ddr_addr[14:0]; end
+    else if (ddr_lat != 0) begin
+      ddr_lat <= ddr_lat - 4'd1;
+      if (ddr_lat == 4'd1) begin ddr_dout <= ddr_mem[ddr_ra]; ddr_dout_ready <= 1'b1; end
+    end
+  end
+
   p2000t #(.FONT_HEX("../rtl/saa5050_font.hex")) machine (
     .clk(clk), .reset(reset), .ce_cpu_p(ce_cpu_p), .ce_cpu_n(ce_cpu_n), .ce_pix(ce_pix),
-    .mem_size(mem_size), .model_m(model_m), .disk_en(disk_en),
+    .mem_size(mem_size), .model_m(model_m), .disk_en(disk_en), .coboard_en(coboard_en),
     .fd_mounted(fd_mounted), .fd_readonly(fd_readonly), .fd_size(fd_size), .fd_wprot(fd_wprot),
     .fd_lba(fd_lba), .fd_rd(fd_rd), .fd_wr(fd_wr), .fd_ack(fd_ack), .fd_buff_addr(fd_buff_addr),
     .fd_buff_dout(fd_buff_dout), .fd_buff_din(fd_buff_din), .fd_buff_wr(fd_buff_wr), .fd_busy(),
+    .ddr_busy(1'b0), .ddr_addr(ddr_addr), .ddr_rd(ddr_rd), .ddr_we(ddr_we), .ddr_din(ddr_din),
+    .ddr_be(ddr_be), .ddr_dout(ddr_dout), .ddr_dout_ready(ddr_dout_ready),
     .crom_wr(dl_wr && dl_busy && dl_index == 8'd3), .crom_addr(dl_addr[11:0]), .crom_data(dl_data),
     .rom_wr(dl_wr && (rom_dl || cart_dl)),
     .rom_addr(cart_dl ? dl_addr[14:0] + 15'h1000 : dl_addr[14:0]), .rom_data(dl_data),

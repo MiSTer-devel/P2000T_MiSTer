@@ -27,6 +27,7 @@
 //                      MAME), b3 /WEN, b4 /CIP, b5 /BET, b6 RDC, b7 /RDA
 //                      (rtl/p2000_mdcr.sv; MAME swaps RDC/RDA unless the
 //                      forward motor is on)
+//           20-2F out  CP/M co-board latch (CP/M co-board On; see below)
 //           30-3F out  scroll register (rtl/p2000_video.sv)
 //           50-5F out  b0 beeper
 //           70-7F out  DISAS (P2000M only): ignored (no video wait states)
@@ -36,6 +37,7 @@
 //           8C-8F      floppy controller MSR / data (rtl/p2000_fdc.sv)
 //           90-93      floppy control latch; in: bit 0 DRQ
 //           94    out  RAM bank (80 KB)
+//           95-97      MultiWare RAM disk (CP/M co-board On: rtl/p2000_ramdisk.sv)
 //           other in   FF
 //   /INT    the video's 20 ms tick (DEW from the SAA5020, FSM p3-6) sets a
 //           latch while KBIEN is 1; KBIEN = 0 clears it (the monitor's
@@ -54,6 +56,7 @@ module p2000t #(
   input        [1:0]  mem_size,       // 0 = 16 KB, 1 = 32 KB, 2 = 40 KB, 3 = 80 KB
   input               model_m,        // 1: P2000M (80-column video board, rtl/p2000m_video.sv)
   input               disk_en,        // extension board: CTC + floppy controller (rtl/p2000_fdc.sv)
+  input               coboard_en,     // CP/M co-board (ifilot p2000m-cpm-coboard, CPLD rev 0.7)
 
   input               rom_wr,         // monitor ROM (0-0FFF) + cartridge (1000-4FFF)
   input        [14:0] rom_addr,
@@ -100,6 +103,16 @@ module p2000t #(
   output       [7:0]  fd_buff_din,
   input               fd_buff_wr,
   output              fd_busy,
+
+  // DDR3 (the MultiWare RAM disk, rtl/p2000_ramdisk.sv)
+  input               ddr_busy,
+  output       [28:0] ddr_addr,
+  output              ddr_rd,
+  output              ddr_we,
+  output       [63:0] ddr_din,
+  output       [7:0]  ddr_be,
+  input        [63:0] ddr_dout,
+  input               ddr_dout_ready,
 
   // video
   output              vid_r, vid_g, vid_b,
@@ -149,20 +162,52 @@ module p2000t #(
   always @(posedge clk) begin io_rd_q <= io_rd; if (io_rd) io_rd_port <= a[7:0]; end
   wire io_rd_e = ~io_rd & io_rd_q;      // one clock after each IN (the data has been taken)
 
-  wire mon_sel  = a[15:12] == 4'h0;
-  wire cart_sel = a[15:12] >= 4'h1 && a[15:12] <= 4'h4;
-  wire vram_sel = a[15:11] == 5'b01010;                  // 5000-57FF
-  wire attr_sel = a[15:11] == 5'b01011 && model_m;       // 5800-5FFF (P2000M)
-  wire ram_sel  = a[15:13] == 3'b011 || a[15:13] == 3'b100;  // 6000-9FFF
-  wire ext_sel  = (a[15:13] == 3'b101 || a[15:13] == 3'b110) && mem_size != 2'd0;  // A000-DFFF
-  wire bnk_sel  = a[15:13] == 3'b111 && mem_size[1];       // E000-FFFF
+  // CP/M co-board (ifilot p2000m-cpm-coboard; p2000m-emulator
+  // docs/bank-switching.md and technical-notes.md). A write to any port
+  // 20-2F latches D7 = CP/M map, D0 = window enable and A13-A11 = window
+  // bank (OUT (n),A puts A on A15-A8). Reset clears the latch, not the RAM.
+  // The CP/M map:
+  //   0000-1FFF  RAM 8000-9FFF      2000-3FFF  RAM 6000-7FFF
+  //   4000-7FFF  RAM A000-DFFF, or co-board bank 1-7 when the window is on
+  //   8000-9FFF  E000-FFFF (the bank selected by port 94)
+  //   A000-DFFF  co-board bank 0 (16 KB)
+  //   E000-EFFF  cartridge 2000-2FFF (read only)
+  //   F000-FFFF  video and attribute RAM 5000-5FFF
+  reg        cpm = 1'b0, win_en = 1'b0;
+  reg  [2:0] win_bank = 3'd0;
+  always @(posedge clk)
+    if (reset || !coboard_en) begin cpm <= 1'b0; win_en <= 1'b0; win_bank <= 3'd0; end
+    else if (io_wr_s && a[7:4] == 4'h2) begin cpm <= d_from_cpu[7]; win_en <= d_from_cpu[0]; win_bank <= a[13:11]; end
+
+  wire cob_win = cpm && a[15:14] == 2'b01 && win_en && win_bank != 3'd0;
+  wire cob_sel = cob_win || (cpm && (a[15:13] == 3'b101 || a[15:13] == 3'b110));
+  logic [15:0] ma;                     // the address in the normal map
+  always_comb begin
+    ma = a;
+    if (cpm) case (a[15:12])
+      4'h0, 4'h1: ma = {3'b100, a[12:0]};
+      4'h2, 4'h3: ma = {3'b011, a[12:0]};
+      4'h4, 4'h5, 4'h6, 4'h7, 4'h8, 4'h9: ma = a + 16'h6000;
+      4'hE: ma = {4'h2, a[11:0]};
+      4'hF: ma = {4'h5, a[11:0]};
+      default: ma = a;                 // A000-DFFF: co-board
+    endcase
+  end
+
+  wire mon_sel  = ma[15:12] == 4'h0;
+  wire cart_sel = ma[15:12] >= 4'h1 && ma[15:12] <= 4'h4;
+  wire vram_sel = ma[15:11] == 5'b01010 && !cob_sel;     // 5000-57FF
+  wire attr_sel = ma[15:11] == 5'b01011 && model_m && !cob_sel;  // 5800-5FFF (P2000M)
+  wire ram_sel  = (ma[15:13] == 3'b011 || ma[15:13] == 3'b100) && !cob_sel;  // 6000-9FFF
+  wire ext_sel  = (ma[15:13] == 3'b101 || ma[15:13] == 3'b110) && mem_size != 2'd0 && !cob_sel;  // A000-DFFF
+  wire bnk_sel  = ma[15:13] == 3'b111 && mem_size[1] && !cob_sel;  // E000-FFFF
 
   // ROM: monitor + cartridge (20 KB) ---------------------------------------
   reg  [7:0] rom [0:20479];
   reg  [7:0] rom_q;
   always @(posedge clk) begin
     if (rom_wr && rom_addr < 15'd20480) rom[rom_addr] <= rom_data;
-    rom_q <= rom[a[14:0] < 15'd20480 ? a[14:0] : 15'd0];
+    rom_q <= rom[ma[14:0] < 15'd20480 ? ma[14:0] : 15'd0];
   end
 
   // video RAM (dual port: CPU / video) -------------------------------------
@@ -185,14 +230,14 @@ module p2000t #(
   // RAM 16 KB + extension 16 KB + 6 x 8 KB banks ---------------------------
   reg  [7:0] ram [0:16383];
   reg  [7:0] ram_q;
-  wire [13:0] ram_a = a[13:0] - 14'h2000;              // 6000-9FFF -> 0000-3FFF
+  wire [13:0] ram_a = ma[13:0] - 14'h2000;             // 6000-9FFF -> 0000-3FFF
   always @(posedge clk) begin
     if (mem_w & ram_sel) ram[ram_a] <= d_from_cpu;
     ram_q <= ram[ram_a];
   end
   reg  [7:0] xram [0:16383];
   reg  [7:0] xram_q;
-  wire [13:0] xram_a = a[13:0] - 14'h2000;             // A000-DFFF -> 0000-3FFF
+  wire [13:0] xram_a = ma[13:0] - 14'h2000;             // A000-DFFF -> 0000-3FFF
   always @(posedge clk) begin
     if (mem_w & ext_sel) xram[xram_a] <= d_from_cpu;
     xram_q <= xram[xram_a];
@@ -204,6 +249,15 @@ module p2000t #(
   always @(posedge clk) begin
     if (mem_w & bnk_sel) bram[bram_a] <= d_from_cpu;
     bram_q <= bram[bram_a];
+  end
+
+  // co-board SRAM: 8 x 16 KB (bank 0 at A000-DFFF, 1-7 in the window)
+  reg  [7:0] cob [0:131071];
+  reg  [7:0] cob_q;
+  wire [16:0] cob_a = cob_win ? {win_bank, a[13:0]} : {3'd0, a[13:0] - 14'h2000};
+  always @(posedge clk) begin
+    if (mem_w & cob_sel) cob[cob_a] <= d_from_cpu;
+    cob_q <= cob[cob_a];
   end
 
   // Output ports -------------------------------------------------------------
@@ -294,6 +348,14 @@ module p2000t #(
 
   assign irq_n = disk_en ? ctc_int_n : ~int_ff;
 
+  // MultiWare RAM disk (ports 95-97, with the co-board)
+  wire [7:0] rdk_q;
+  p2000_ramdisk ramdisk (
+    .clk(clk), .en(coboard_en), .port(a[7:0]), .wr(io_wr_s),
+    .rd_end(io_rd_e && io_rd_port == 8'h97), .din(d_from_cpu), .dout(rdk_q),
+    .ddr_busy(ddr_busy), .ddr_addr(ddr_addr), .ddr_rd(ddr_rd), .ddr_we(ddr_we),
+    .ddr_din(ddr_din), .ddr_be(ddr_be), .ddr_dout(ddr_dout), .ddr_dout_ready(ddr_dout_ready));
+
   // Keyboard -----------------------------------------------------------------
   logic [7:0] kbd_all;
   always_comb begin
@@ -313,8 +375,9 @@ module p2000t #(
   always_comb begin
     d_to_cpu = 8'hFF;
     if (mem) begin
-      if (mon_sel) d_to_cpu = rom_q;
-      else if (cart_sel) d_to_cpu = a < cart_end ? rom_q : 8'hFF;
+      if (cob_sel) d_to_cpu = cob_q;
+      else if (mon_sel) d_to_cpu = rom_q;
+      else if (cart_sel) d_to_cpu = ma < cart_end ? rom_q : 8'hFF;
       else if (vram_sel) d_to_cpu = vram_q;
       else if (attr_sel) d_to_cpu = attr_q;
       else if (ram_sel) d_to_cpu = ram_q;
@@ -328,6 +391,7 @@ module p2000t #(
       endcase
       if (ctc_sel) d_to_cpu = ctc_q;
       if (fdc_sel || ctl_sel) d_to_cpu = fdc_q;
+      if (coboard_en && a[7:0] == 8'h97) d_to_cpu = rdk_q;
     end else if (iack && disk_en) d_to_cpu = ctc_vec;
   end
 

@@ -29,7 +29,6 @@ assign USER_OUT = '1;
 assign {UART_RTS, UART_DTR} = 0;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 assign {SDRAM_DQ, SDRAM_A, SDRAM_BA, SDRAM_CLK, SDRAM_CKE, SDRAM_DQML, SDRAM_DQMH, SDRAM_nWE, SDRAM_nCAS, SDRAM_nRAS, SDRAM_nCS} = 'Z;
-assign {DDRAM_CLK, DDRAM_BURSTCNT, DDRAM_ADDR, DDRAM_DIN, DDRAM_BE, DDRAM_RD, DDRAM_WE} = '0;
 
 assign VGA_F1 = 0;
 assign VGA_SCALER = 0;
@@ -71,8 +70,10 @@ localparam CONF_STR = {
 	"F0,ROMBIN,Load ROM;",
 	"-;",
 	"O[22],Model,P2000T,P2000M;",
-	"O[3:2],Memory,32 KB,16 KB,40 KB,80 KB;",
+	"h1O[3:2],Memory,32 KB,16 KB,40 KB,80 KB;",
+	"H1-,Memory: 80 KB (disk drives);",
 	"O[25],Disk drives,Off,On;",
+	"H1O[27],CP/M co-board,Off,On;",
 	"-;",
 	"P1,Machine;",
 	"P2,Video;",
@@ -113,6 +114,8 @@ localparam CONF_STR = {
 ///////////////////////   CLOCKS   ///////////////////////////////
 
 wire clk_sys;      // 60 MHz: CPU 2.5 MHz = /24, pixel 12 MHz = /5
+assign DDRAM_CLK = clk_sys;            // the RAM disk (rtl/p2000_ramdisk.sv)
+assign DDRAM_BURSTCNT = 8'd1;
 wire pll_locked;
 
 pll pll
@@ -154,8 +157,9 @@ wire   [7:0] ioctl_dout;
 
 // settings the machine runs with, taken from the OSD at every reset
 reg  [127:0] cfg = 128'd0;
-wire         pending = status[3:2] != cfg[3:2] || status[22] != cfg[22] || status[25] != cfg[25];
+wire         pending = status[3:2] != cfg[3:2] || status[22] != cfg[22] || status[25] != cfg[25] || status[27] != cfg[27];
 wire         disk_en = cfg[25];
+wire         coboard_en = disk_en & cfg[27];
 wire         model_m = cfg[22];
 
 reg          info_req = 0;
@@ -419,6 +423,7 @@ p2000t machine
 	.ce_pix      (ce_pix           ),
 	.mem_size    (disk_en ? 2'd3 : {cfg[3], cfg[3] ? cfg[2] : ~cfg[2]}),   // -> 0 16, 1 32, 2 40, 3 80 KB (disks: 80)
 	.disk_en     (disk_en          ),
+	.coboard_en  (coboard_en       ),
 	.fd_mounted  (img_mounted[2:1] ),
 	.fd_readonly (img_readonly     ),
 	.fd_size     (img_size         ),
@@ -432,6 +437,15 @@ p2000t machine
 	.fd_buff_din (fd_buff_din      ),
 	.fd_buff_wr  (sd_buff_wr       ),
 	.fd_busy     (fd_busy          ),
+
+	.ddr_busy    (DDRAM_BUSY       ),
+	.ddr_addr    (DDRAM_ADDR       ),
+	.ddr_rd      (DDRAM_RD         ),
+	.ddr_we      (DDRAM_WE         ),
+	.ddr_din     (DDRAM_DIN        ),
+	.ddr_be      (DDRAM_BE         ),
+	.ddr_dout    (DDRAM_DOUT       ),
+	.ddr_dout_ready(DDRAM_DOUT_READY),
 	.model_m     (model_m          ),
 	.crom_wr     (ioctl_wr && crom_dl),
 	.crom_addr   (ioctl_addr[11:0] ),

@@ -463,7 +463,7 @@ lines), using u765 only as a reference for the SD buffering pattern.
 - Commands: Specify, Recalibrate, Seek, Sense Interrupt Status, Sense Drive Status, Read Data (06, MT/MF/SK tolerated), Read Track (02), Write Data (05), Format (0D), Read ID (0A, returns C = pcn+1, R = 1, N = 1). Anything else is invalid and returns 80.
 - MSR values as in §1.4.
 - DMA-mode DRQ/DACK, TC handling, and INT timing as in §3.2.
-- Reset/polling INT on reset release (§2.2 c).
+- Reset/polling INT on reset release (§2.2 c). **Dropped (2026-12-02):** the drive motors are off at the reset, so READY does not change; MCPM enables the controller, programs CTC ch0 more than 1 ms later and waits for its Recalibrate's INT edge, which a pending polling INT hides. The monitor takes Sense Interrupt = 80 (nothing pending) as well; ifilot's emulator raises no polling INT either.
 - /FNR generation (§2.3).
 - Per-drive PCN (physical cylinder).
 - Write-protect: ST3 bit 6, and ST1 NW on writes.
