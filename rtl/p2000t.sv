@@ -11,7 +11,8 @@
 //           0000-0FFF  monitor ROM (4 KB)
 //           1000-4FFF  cartridge slot 1 (16 KB, BASIC), FF when empty
 //           5000-57FF  video RAM (24 rows x 80 bytes, 5780-57FF not shown)
-//           5800-5FFF  nothing (T&M p103), reads FF
+//           5800-5FFF  nothing (T&M p103), reads FF; P2000M: attribute RAM,
+//                      4 bits per character (docs/p2000m-spec.md)
 //           6000-9FFF  RAM, 16 KB
 //           A000-DFFF  extension RAM (Memory >= 32 KB)
 //           E000-FFFF  extension RAM, 8 KB window (Memory >= 40 KB); with
@@ -28,9 +29,12 @@
 //                      forward motor is on)
 //           30-3F out  scroll register (rtl/p2000_video.sv)
 //           50-5F out  b0 beeper
-//           70-7F out  DISAS (P2000M only): ignored
-//           88-8B      CTC (extension board): absent, so the monitor's
-//                      initkey test finds no CTC and stays in IM 1
+//           70-7F out  DISAS (P2000M only): ignored (no video wait states)
+//           88-8B      CTC (extension board, Disk drives On: rtl/p2000_ctc.sv);
+//                      absent otherwise, so the monitor's initkey test finds
+//                      no CTC and stays in IM 1
+//           8C-8F      floppy controller MSR / data (rtl/p2000_fdc.sv)
+//           90-93      floppy control latch; in: bit 0 DRQ
 //           94    out  RAM bank (80 KB)
 //           other in   FF
 //   /INT    the video's 20 ms tick (DEW from the SAA5020, FSM p3-6) sets a
@@ -48,11 +52,16 @@ module p2000t #(
   input               ce_cpu_n,
   input               ce_pix,
   input        [1:0]  mem_size,       // 0 = 16 KB, 1 = 32 KB, 2 = 40 KB, 3 = 80 KB
+  input               model_m,        // 1: P2000M (80-column video board, rtl/p2000m_video.sv)
+  input               disk_en,        // extension board: CTC + floppy controller (rtl/p2000_fdc.sv)
 
   input               rom_wr,         // monitor ROM (0-0FFF) + cartridge (1000-4FFF)
   input        [14:0] rom_addr,
   input        [7:0]  rom_data,
   input        [15:0] cart_end,       // end of the loaded cartridge (1000 = none): reads above it are FF
+  input               crom_wr,        // P2000M character ROM (3 KB)
+  input        [11:0] crom_addr,
+  input        [7:0]  crom_data,
 
   input        [79:0] kbd_matrix,     // 1 = pressed, bit row*8 + col
 
@@ -76,6 +85,21 @@ module p2000t #(
   input               ser_ready_n,
 
   output              beeper,
+
+  // floppy images (drive 1 = img 0, drive 2 = img 1)
+  input        [1:0]  fd_mounted,
+  input               fd_readonly,
+  input        [63:0] fd_size,
+  input               fd_wprot,
+  output       [31:0] fd_lba,
+  output       [1:0]  fd_rd,
+  output       [1:0]  fd_wr,
+  input        [1:0]  fd_ack,
+  input        [13:0] fd_buff_addr,
+  input        [7:0]  fd_buff_dout,
+  output       [7:0]  fd_buff_din,
+  input               fd_buff_wr,
+  output              fd_busy,
 
   // video
   output              vid_r, vid_g, vid_b,
@@ -120,10 +144,15 @@ module p2000t #(
   reg  io_wr_q = 1'b0;
   always @(posedge clk) io_wr_q <= io_wr;
   wire io_wr_s = io_wr & ~io_wr_q;      // one clock per OUT
+  reg  io_rd_q = 1'b0;
+  reg  [7:0] io_rd_port = 8'd0;
+  always @(posedge clk) begin io_rd_q <= io_rd; if (io_rd) io_rd_port <= a[7:0]; end
+  wire io_rd_e = ~io_rd & io_rd_q;      // one clock after each IN (the data has been taken)
 
   wire mon_sel  = a[15:12] == 4'h0;
   wire cart_sel = a[15:12] >= 4'h1 && a[15:12] <= 4'h4;
   wire vram_sel = a[15:11] == 5'b01010;                  // 5000-57FF
+  wire attr_sel = a[15:11] == 5'b01011 && model_m;       // 5800-5FFF (P2000M)
   wire ram_sel  = a[15:13] == 3'b011 || a[15:13] == 3'b100;  // 6000-9FFF
   wire ext_sel  = (a[15:13] == 3'b101 || a[15:13] == 3'b110) && mem_size != 2'd0;  // A000-DFFF
   wire bnk_sel  = a[15:13] == 3'b111 && mem_size[1];       // E000-FFFF
@@ -137,14 +166,21 @@ module p2000t #(
   end
 
   // video RAM (dual port: CPU / video) -------------------------------------
-  reg  [7:0] vram [0:2047];
-  reg  [7:0] vram_q, vram_vq;
+  wire [7:0] vram_q, vram_vq;
   wire [10:0] vram_va;
-  always @(posedge clk) begin
-    if (mem_w & vram_sel) vram[a[10:0]] <= d_from_cpu;
-    vram_q <= vram[a[10:0]];
-  end
-  always @(posedge clk) vram_vq <= vram[vram_va];
+  dpram #(.AW(11)) vram (
+    .clk(clk),
+    .a_addr(a[10:0]), .a_we(mem_w & vram_sel), .a_d(d_from_cpu), .a_q(vram_q),
+    .b_addr(vram_va), .b_we(1'b0), .b_d(8'd0), .b_q(vram_vq)
+  );
+
+  // P2000M attribute RAM (4 bits per character; bits 7-4 read 1)
+  wire [7:0] attr_q, attr_vq;
+  dpram #(.AW(11)) aram (
+    .clk(clk),
+    .a_addr(a[10:0]), .a_we(mem_w & attr_sel), .a_d({4'hF, d_from_cpu[3:0]}), .a_q(attr_q),
+    .b_addr(vram_va), .b_we(1'b0), .b_d(8'd0), .b_q(attr_vq)
+  );
 
   // RAM 16 KB + extension 16 KB + 6 x 8 KB banks ---------------------------
   reg  [7:0] ram [0:16383];
@@ -192,11 +228,31 @@ module p2000t #(
   assign beeper  = p50[0];
 
   // Video --------------------------------------------------------------------
-  wire vid_irq;
+  wire        t_irq, t_r, t_g, t_b, t_hs, t_vs, t_hb, t_vb;
+  wire [10:0] t_va;
   p2000_video #(.FONT_HEX(FONT_HEX)) video (
-    .clk(clk), .ce_pix(ce_pix), .scroll(p30), .vram_addr(vram_va), .vram_q(vram_vq),
-    .irq(vid_irq), .r(vid_r), .g(vid_g), .b(vid_b),
-    .hsync(hsync), .vsync(vsync), .hblank(hblank), .vblank(vblank));
+    .clk(clk), .ce_pix(ce_pix), .scroll(p30), .vram_addr(t_va), .vram_q(vram_vq),
+    .irq(t_irq), .r(t_r), .g(t_g), .b(t_b),
+    .hsync(t_hs), .vsync(t_vs), .hblank(t_hb), .vblank(t_vb));
+
+  // P2000M: mono, shown as white here (P2000T.sv colours it)
+  wire        m_irq, m_pix, m_hs, m_vs, m_hb, m_vb;
+  wire [10:0] m_va;
+  p2000m_video mvideo (
+    .clk(clk), .ce_pix(ce_pix), .vram_addr(m_va), .vram_q(vram_vq), .attr_q(attr_vq[3:0]),
+    .crom_wr(crom_wr), .crom_addr(crom_addr), .crom_data(crom_data),
+    .line11(), .irq(m_irq), .pix(m_pix),
+    .hsync(m_hs), .vsync(m_vs), .hblank(m_hb), .vblank(m_vb));
+
+  assign vram_va = model_m ? m_va : t_va;
+  wire   vid_irq = model_m ? m_irq : t_irq;
+  assign vid_r   = model_m ? m_pix : t_r;
+  assign vid_g   = model_m ? m_pix : t_g;
+  assign vid_b   = model_m ? m_pix : t_b;
+  assign hsync   = model_m ? m_hs : t_hs;
+  assign vsync   = model_m ? m_vs : t_vs;
+  assign hblank  = model_m ? m_hb : t_hb;
+  assign vblank  = model_m ? m_vb : t_vb;
 
   // Interrupt latch: set by the 20 ms tick while KBIEN = 1, cleared by KBIEN = 0
   reg int_ff = 1'b0;
@@ -204,7 +260,39 @@ module p2000t #(
     if (reset || !kbien) int_ff <= 1'b0;
     else if (vid_irq) int_ff <= 1'b1;
   end
-  assign irq_n = ~int_ff;
+
+  // Extension board (docs/disk-spec.md): CTC 88-8B, FDC 8C-8F, control 90-93.
+  // With the board in, its CTC is the only interrupt source (LOCK-N): the
+  // 20 ms tick clocks CTC channel 3 and the monitor switches to IM 2.
+  wire ctc_sel = disk_en && a[7:2] == 6'b100010;
+  wire fdc_sel = disk_en && a[7:2] == 6'b100011;
+  wire ctl_sel = disk_en && a[7:2] == 6'b100100;
+  wire [7:0] ctc_q, ctc_vec, fdc_q;
+  wire ctc_int_n, fdc_int, fdc_fnr_n;
+  wire iack = ~m1_n & ~iorq_n;
+  wire m1rd = ~m1_n & ~mreq_n & ~rd_n;
+  reg  m1rd_q = 1'b0;
+  reg  [7:0] m1_byte = 8'd0;
+  always @(posedge clk) begin m1rd_q <= m1rd; if (m1rd) m1_byte <= d_to_cpu; end
+
+  p2000_ctc ctc (
+    .clk(clk), .reset(reset || !disk_en), .ce(ce_cpu_p),
+    .cs(ctc_sel & io), .ch(a[1:0]), .wr(io_wr_s), .din(d_from_cpu), .dout(ctc_q),
+    .trg({vid_irq, 1'b0, fdc_fnr_n, fdc_int}),
+    .iack(iack), .vector(ctc_vec), .m1_fetch(m1rd_q & ~m1rd), .m1_data(m1_byte), .int_n(ctc_int_n));
+
+  wire rd_fdc = io_rd_e && disk_en && io_rd_port[7:2] == 6'b100011;
+  p2000_fdc fdc (
+    .clk(clk), .reset(reset || !disk_en),
+    .sel_fdc((fdc_sel & io) | rd_fdc), .sel_ctl(ctl_sel & io), .a0(rd_fdc ? io_rd_port[0] : a[0]),
+    .rd(rd_fdc), .wr(io_wr_s), .din(d_from_cpu), .dout(fdc_q),
+    .intr(fdc_int), .fnr_n(fdc_fnr_n),
+    .img_mounted(fd_mounted), .img_readonly(fd_readonly), .img_size(fd_size), .wprot(fd_wprot),
+    .sd_lba(fd_lba), .sd_rd(fd_rd), .sd_wr(fd_wr), .sd_ack(fd_ack),
+    .sd_buff_addr(fd_buff_addr), .sd_buff_dout(fd_buff_dout), .sd_buff_din(fd_buff_din),
+    .sd_buff_wr(fd_buff_wr), .busy(fd_busy));
+
+  assign irq_n = disk_en ? ctc_int_n : ~int_ff;
 
   // Keyboard -----------------------------------------------------------------
   logic [7:0] kbd_all;
@@ -228,6 +316,7 @@ module p2000t #(
       if (mon_sel) d_to_cpu = rom_q;
       else if (cart_sel) d_to_cpu = a < cart_end ? rom_q : 8'hFF;
       else if (vram_sel) d_to_cpu = vram_q;
+      else if (attr_sel) d_to_cpu = attr_q;
       else if (ram_sel) d_to_cpu = ram_q;
       else if (ext_sel) d_to_cpu = xram_q;
       else if (bnk_sel) d_to_cpu = bram_q;
@@ -237,7 +326,9 @@ module p2000t #(
         4'h2: d_to_cpu = p20_q;
         default: d_to_cpu = 8'hFF;
       endcase
-    end
+      if (ctc_sel) d_to_cpu = ctc_q;
+      if (fdc_sel || ctl_sel) d_to_cpu = fdc_q;
+    end else if (iack && disk_en) d_to_cpu = ctc_vec;
   end
 
   assign dbg_a      = a;

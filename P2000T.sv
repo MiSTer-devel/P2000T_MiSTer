@@ -65,10 +65,14 @@ localparam CONF_STR = {
 	"P2000T;UART1200:9600:4800:2400:300;",
 	"-;",
 	"S0,CAS,Tape;",
+	"h1S1,DSK,Drive 1;",
+	"h1S2,DSK,Drive 2;",
 	"F2,BINROM,Cartridge;",
 	"F0,ROMBIN,Load ROM;",
 	"-;",
+	"O[22],Model,P2000T,P2000M;",
 	"O[3:2],Memory,32 KB,16 KB,40 KB,80 KB;",
+	"O[25],Disk drives,Off,On;",
 	"-;",
 	"P1,Machine;",
 	"P2,Video;",
@@ -82,6 +86,7 @@ localparam CONF_STR = {
 	"P1-;",
 	"P1O[19],Write protect tape,Off,On;",
 	"P1O[21],Serial,Direct,Viditel 1200/75;",
+	"h1P1O[26],Write protect disks,Off,On;",
 	"P1-;",
 	"P1T[6],Rewind tape;",
 	"P1T[7],Eject tape;",
@@ -89,6 +94,7 @@ localparam CONF_STR = {
 	"P2O[9:8],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
 	"P2O[11:10],Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer;",
 	"P2O[14:12],Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
+	"P2O[24:23],P2000M monitor,Green,Amber,White;",
 	"P2-;",
 	"P2O[15],Tape overlay,On,Off;",
 
@@ -130,11 +136,15 @@ wire  [31:0] joy0, joy1;
 wire   [7:0] uart_mode;
 wire  [31:0] uart_speed;
 
-wire         img_mounted, img_readonly, sd_rd, sd_wr, sd_ack, sd_buff_wr;
+// SD slots: 0 tape (512-byte blocks), 1-2 floppy drives (4 KB tracks)
+wire   [2:0] img_mounted, sd_rd, sd_wr, sd_ack;
+wire         img_readonly, sd_buff_wr;
 wire  [63:0] img_size;
-wire  [31:0] sd_lba;
-wire   [8:0] sd_buff_addr;
-wire   [7:0] sd_buff_dout, sd_buff_din;
+wire  [31:0] sd_lba, fd_lba;
+wire  [13:0] sd_buff_addr;
+wire   [7:0] sd_buff_dout, sd_buff_din, fd_buff_din;
+wire   [1:0] fd_rd, fd_wr;
+wire         fd_busy;
 
 wire         ioctl_download;
 wire  [15:0] ioctl_index;
@@ -144,12 +154,14 @@ wire   [7:0] ioctl_dout;
 
 // settings the machine runs with, taken from the OSD at every reset
 reg  [127:0] cfg = 128'd0;
-wire         pending = status[3:2] != cfg[3:2];
+wire         pending = status[3:2] != cfg[3:2] || status[22] != cfg[22] || status[25] != cfg[25];
+wire         disk_en = cfg[25];
+wire         model_m = cfg[22];
 
 reg          info_req = 0;
 reg    [7:0] info = 8'd1;
 
-hps_io #(.CONF_STR(CONF_STR)) hps_io
+hps_io #(.CONF_STR(CONF_STR), .VDNUM(3)) hps_io
 (
 	.clk_sys           (clk_sys           ),
 	.HPS_BUS           (HPS_BUS           ),
@@ -158,7 +170,7 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 	.forced_scandoubler(forced_scandoubler),
 	.buttons           (buttons           ),
 	.status            (status            ),
-	.status_menumask   ({ 15'd0, pending } ),
+	.status_menumask   ({ 14'd0, !disk_en, pending } ),
 	.info_req          (info_req          ),
 	.info              (info              ),
 	.ps2_key           (ps2_key           ),
@@ -172,14 +184,14 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 	.img_mounted       (img_mounted       ),
 	.img_readonly      (img_readonly      ),
 	.img_size          (img_size          ),
-	.sd_lba            ('{sd_lba}         ),
-	.sd_blk_cnt        ('{6'd0}           ),
-	.sd_rd             (sd_rd             ),
-	.sd_wr             (sd_wr             ),
+	.sd_lba            ('{sd_lba, fd_lba, fd_lba}),
+	.sd_blk_cnt        ('{6'd0, 6'd7, 6'd7}),
+	.sd_rd             ({fd_rd, sd_rd[0]} ),
+	.sd_wr             ({fd_wr, sd_wr[0]} ),
 	.sd_ack            (sd_ack            ),
 	.sd_buff_addr      (sd_buff_addr      ),
 	.sd_buff_dout      (sd_buff_dout      ),
-	.sd_buff_din       ('{sd_buff_din}    ),
+	.sd_buff_din       ('{sd_buff_din, fd_buff_din, fd_buff_din}),
 	.sd_buff_wr        (sd_buff_wr        ),
 
 	.ioctl_download    (ioctl_download    ),
@@ -191,11 +203,13 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 );
 
 // index 0 (boot0.rom / boot.rom / Load ROM): monitor [+ cartridge];
-// 0x40 (boot1.rom) and 2 (Cartridge): slot 1. The tape is slot S0
+// 0x40 (boot1.rom) and 2 (Cartridge): slot 1; 0x80 (boot2.rom): the
+// P2000M character ROM (3 KB). The tape is slot S0
 // (rtl/p2000_tape_sd.sv): loaded into the MDCR (tape_dl), recordings
 // written back.
 wire rom_dl  = ioctl_download && ioctl_index[7:0] == 8'h00;
 wire cart_dl = ioctl_download && (ioctl_index[7:0] == 8'h40 || ioctl_index[7:0] == 8'h02);
+wire crom_dl = ioctl_download && ioctl_index[7:0] == 8'h80;
 wire tape_dl;
 
 reg [15:0] cart_end = 16'h1000;
@@ -245,14 +259,14 @@ wire  [6:0] tape_rec_blk;
 p2000_tape_sd tape_sd
 (
 	.clk         (clk_sys      ),
-	.img_mounted (img_mounted  ),
+	.img_mounted (img_mounted[0]),
 	.img_readonly(img_readonly ),
 	.img_size    (img_size     ),
 	.sd_lba      (sd_lba       ),
-	.sd_rd       (sd_rd        ),
-	.sd_wr       (sd_wr        ),
-	.sd_ack      (sd_ack       ),
-	.sd_buff_addr(sd_buff_addr ),
+	.sd_rd       (sd_rd[0]     ),
+	.sd_wr       (sd_wr[0]     ),
+	.sd_ack      (sd_ack[0]    ),
+	.sd_buff_addr(sd_buff_addr[8:0]),
 	.sd_buff_dout(sd_buff_dout ),
 	.sd_buff_din (sd_buff_din  ),
 	.sd_buff_wr  (sd_buff_wr   ),
@@ -403,7 +417,25 @@ p2000t machine
 	.ce_cpu_p    (ce_cpu_p         ),
 	.ce_cpu_n    (ce_cpu_n         ),
 	.ce_pix      (ce_pix           ),
-	.mem_size    ({cfg[3], cfg[3] ? cfg[2] : ~cfg[2]}),   // -> 0 16, 1 32, 2 40, 3 80 KB
+	.mem_size    (disk_en ? 2'd3 : {cfg[3], cfg[3] ? cfg[2] : ~cfg[2]}),   // -> 0 16, 1 32, 2 40, 3 80 KB (disks: 80)
+	.disk_en     (disk_en          ),
+	.fd_mounted  (img_mounted[2:1] ),
+	.fd_readonly (img_readonly     ),
+	.fd_size     (img_size         ),
+	.fd_wprot    (status[26]       ),
+	.fd_lba      (fd_lba           ),
+	.fd_rd       (fd_rd            ),
+	.fd_wr       (fd_wr            ),
+	.fd_ack      (sd_ack[2:1]      ),
+	.fd_buff_addr(sd_buff_addr     ),
+	.fd_buff_dout(sd_buff_dout     ),
+	.fd_buff_din (fd_buff_din      ),
+	.fd_buff_wr  (sd_buff_wr       ),
+	.fd_busy     (fd_busy          ),
+	.model_m     (model_m          ),
+	.crom_wr     (ioctl_wr && crom_dl),
+	.crom_addr   (ioctl_addr[11:0] ),
+	.crom_data   (ioctl_dout       ),
 	.rom_wr      (ioctl_wr && (rom_dl || cart_dl)),
 	.rom_addr    (cart_dl ? ioctl_addr[14:0] + 15'h1000 : ioctl_addr[14:0]),
 	.rom_data    (ioctl_dout       ),
@@ -456,7 +488,7 @@ assign AUDIO_R = mix;
 
 ///////////////////////   LEDS   /////////////////////////////////
 
-assign LED_USER = ioctl_download || tape_dl || tape_moving;
+assign LED_USER = ioctl_download || tape_dl || tape_moving || fd_busy;
 
 ///////////////////////   TAPE OVERLAY   //////////////////////////
 // Status bar while the deck moves; "TYPE CLOAD <ret>" while a mounted tape
@@ -509,6 +541,9 @@ p2000_tape_status tape_status
 // Original aspect: PAL square pixels are 7.375 MHz, so 480 pixels at 12 MHz
 // are 480 * 7.375 / 12 = 295 square pixels: 295 : 240 = 59 : 48 (1.229).
 // CLK_VIDEO = clk_sys = 60 MHz (5x ce_pix).
+// P2000M (rtl/p2000m_video.sv): 12 MHz dots, 312 lines, 640 x 288 active;
+// 640 pixels = 53.33 us of a 52 us 4:3 PAL line, 288 of 288 lines:
+// 53.33 / 52 * 4 : 3 = 41 : 30.
 
 wire [1:0] ar  = status[9:8];
 wire [2:0] sfx = status[14:12];          // 0 None, 1 HQ2x, 2-4 CRT 25/50/75%
@@ -517,6 +552,11 @@ wire       scandoubler = sfx != 3'd0 || forced_scandoubler;
 
 assign CLK_VIDEO = clk_sys;
 assign VGA_SL = sl[1:0];
+
+// P2000M: one bit of monochrome in the chosen phosphor colour
+wire [1:0]  phos = status[24:23];
+wire [23:0] m_col = phos == 2'd1 ? 24'hFFB000 : phos == 2'd2 ? 24'hF2F0E6 : 24'h00FF41;
+wire [23:0] rgb_in = model_m ? (R ? m_col : 24'h000000) : {{8{R}}, {8{G}}, {8{B}}};
 
 wire [23:0] ov_rgb;
 p2000_tape_overlay #(.FACTOR(4'd6)) tape_overlay
@@ -529,7 +569,7 @@ p2000_tape_overlay #(.FACTOR(4'd6)) tape_overlay
 	.status  (ov_status        ),
 	.req     (ov_req           ),
 	.ack     (ov_ack           ),
-	.rgb_in  ({{8{R}}, {8{G}}, {8{B}}}),
+	.rgb_in  (rgb_in           ),
 	.rgb_out (ov_rgb           )
 );
 
@@ -546,14 +586,14 @@ video_freak video_freak
 	.VIDEO_ARX  (VIDEO_ARX  ),
 	.VIDEO_ARY  (VIDEO_ARY  ),
 	.VGA_DE_IN  (vga_de     ),
-	.ARX        ((!ar) ? 12'd59 : (ar - 1'd1)),
-	.ARY        ((!ar) ? 12'd48 : 12'd0),
+	.ARX        ((!ar) ? (model_m ? 12'd41 : 12'd59) : (ar - 1'd1)),
+	.ARY        ((!ar) ? (model_m ? 12'd30 : 12'd48) : 12'd0),
 	.CROP_SIZE  (12'd0      ),
 	.CROP_OFF   (5'd0       ),
 	.SCALE      ({ 1'b0, status[11:10] })
 );
 
-video_mixer #(.LINE_LENGTH(512), .GAMMA(1)) video_mixer
+video_mixer #(.LINE_LENGTH(640), .GAMMA(1)) video_mixer
 (
 	.CLK_VIDEO  (CLK_VIDEO  ),
 	.CE_PIXEL   (CE_PIXEL   ),

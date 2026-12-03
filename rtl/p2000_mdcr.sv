@@ -110,7 +110,6 @@ module p2000_mdcr #(
   // image buffer --------------------------------------------------------------
   // port A: download and recording writes, write-back reads (h_q); port B:
   // the checksum walker and the bit emission
-  logic [7:0]  mem [0:(1<<AW)-1];
   logic [AW-1:0] rd_addr;
   logic [7:0]  rd_q;
   logic          rec_we = 1'b0;
@@ -119,11 +118,11 @@ module p2000_mdcr #(
   wire           a_we   = (dl_wr && dl_addr < (1 << AW)) || rec_we;
   wire [AW-1:0]  a_addr = dl_wr ? dl_addr[AW-1:0] : rec_we ? rec_addr : h_addr;
   wire [7:0]     a_d    = dl_wr ? dl_data : rec_d;
-  always_ff @(posedge clk) begin
-    if (a_we) mem[a_addr] <= a_d;
-    h_q <= mem[a_addr];
-  end
-  always_ff @(posedge clk) rd_q <= mem[rd_addr];
+  dpram #(.AW(AW)) mem (
+    .clk(clk),
+    .a_addr(a_addr), .a_we(a_we), .a_d(a_d), .a_q(h_q),
+    .b_addr(rd_addr), .b_we(1'b0), .b_d(8'd0), .b_q(rd_q)
+  );
 
   // size and block count (capacity), counted during the download; nblk =
   // blocks recorded, from the checksum walker and the recording

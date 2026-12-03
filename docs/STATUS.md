@@ -1,5 +1,39 @@
 # P2000T core status
 
+## 2026-12-02: RAM fix, P2000M, disk drives (builds 14-16, simulation only)
+
+- Block RAM: Quartus copied an inferred RAM once per read port when one port
+  both writes and reads, so the 64 KB tape buffer (and VRAM) existed twice.
+  `rtl/dpram.sv` instantiates altsyncram true dual port (behavioural model
+  for Verilator). Build 14: 308 -> 242 RAM blocks, regression 22/22.
+- P2000M (`docs/p2000m-spec.md`, `rtl/p2000m_video.sv`): OSD Model =
+  P2000M; 80 x 24 mono, 8 x 12 cells from the 3 KB character ROM
+  (`boot2.rom`), 12 MHz dots, 312 lines; attribute RAM 5800-5FFF (graphic,
+  underline, blink, inverse), cursor = blinking underline (bit 7). Sim: the
+  monitor finds the attribute RAM and centres P H I L I P S for 80 columns;
+  BASIC `39542 bytes vrij` (80 KB); ifilot's screentest fills 80 x 24
+  exactly and shows the graphics bank (frame CRC 79B19740). T mode frames
+  are bit-identical to build 14. Not modelled: the video wait states
+  (port 70 DISAS), CP/M co-board, SD cartridge.
+- Disk drives (`docs/disk-spec.md`, `rtl/p2000_fdc.sv`, `rtl/p2000_ctc.sv`):
+  OSD Disk drives = On (forces 80 KB), SD slots S1/S2 = drives 1/2 (raw
+  .dsk, 4 KB track buffer, 8-block SD requests). Sim, all through the
+  monitor's own boot code:
+  - no disk: getdos -> Read Track hangs -> /FNR after 500 ms -> CTC ch1 ->
+    BASIC, keyboard on CTC ch3 in IM 2;
+  - Basic-24 + diskbasic_1.6uk.dsk: "PHILIPS DISK BASIC Release 1.6 UK
+    27568 Bytes free" (also on the P2000M);
+  - volorg.dsk in drive 2: `SYSTEM B`, `FILES` -> VOLORG.BAS VOLINFO.BAS
+    (PDOS interleaved single-sector reads ended by TC, incl. R = EOT = 16),
+    `RUN"VOLORG"` -> the P 2000 DISK UTILITY menu;
+  - blank 35 SS disk in drive 2: `SAVE"HELLO"`, `FILES`, `LOAD`, `RUN` ->
+    `FROM DISK 42`; the image file is written back;
+  - JWSDOS 5.0 (jws-sytem.dsk, 40 DS, BASIC-NL 1.1 + `DEFUSR=5:?USR(0)`):
+    the Utilities II menu and its disk index; JWS Format (Format Track,
+    Sense Drive Status) runs on drive 2.
+- Quartus build 16: 14,204 ALMs (34 %), 264 RAM blocks (48 %), core clock
+  setup slack +2.94 ns. Not yet run on hardware.
+
 ## 2026-12-02: serial port, Viditel, Telstar (build 13)
 
 - Printer / V24 port (monitor Printer.asm): port 10 bit 7 PRD = inverted

@@ -3,7 +3,8 @@
 // clock enables (rtl/p2000_clocks.sv), so tape turbo works as on the MiSTer.
 //
 // Downloads (ioctl-like): index 0 = ROM (monitor 4 KB [+ cartridge 16 KB]),
-// 1 = tape image (.cas), 2 = cartridge alone (16 KB at 1000).
+// 1 = tape image (.cas), 2 = cartridge alone (16 KB at 1000), 3 = P2000M
+// character ROM (3 KB).
 
 module p2000t_sim (
   input               clk,
@@ -16,6 +17,20 @@ module p2000t_sim (
   input        [7:0]  dl_data,
 
   input        [1:0]  mem_size,
+  input               model_m,          // P2000M
+  input               disk_en,          // extension board (CTC + FDC)
+  input        [1:0]  fd_mounted,
+  input               fd_readonly,
+  input        [63:0] fd_size,
+  input               fd_wprot,
+  output       [31:0] fd_lba,
+  output       [1:0]  fd_rd,
+  output       [1:0]  fd_wr,
+  input        [1:0]  fd_ack,
+  input        [13:0] fd_buff_addr,
+  input        [7:0]  fd_buff_dout,
+  output       [7:0]  fd_buff_din,
+  input               fd_buff_wr,
 
   // keyboard matrix from the harness: bit row*8 + col, 1 = pressed (MAME KEY.0..KEY.9)
   input        [79:0] key_matrix,
@@ -97,7 +112,7 @@ module p2000t_sim (
   assign tape_rec_blk = rec_blk;
   export "DPI-C" function sim_tape_peek;
   function int sim_tape_peek(input int a);
-    return int'(mdcr.mem[a[15:0]]);
+    return int'(mdcr.mem.mem[a[15:0]]);
   endfunction
   export "DPI-C" function sim_tape_cap;
   function int sim_tape_cap();
@@ -128,7 +143,11 @@ module p2000t_sim (
 
   p2000t #(.FONT_HEX("../rtl/saa5050_font.hex")) machine (
     .clk(clk), .reset(reset), .ce_cpu_p(ce_cpu_p), .ce_cpu_n(ce_cpu_n), .ce_pix(ce_pix),
-    .mem_size(mem_size),
+    .mem_size(mem_size), .model_m(model_m), .disk_en(disk_en),
+    .fd_mounted(fd_mounted), .fd_readonly(fd_readonly), .fd_size(fd_size), .fd_wprot(fd_wprot),
+    .fd_lba(fd_lba), .fd_rd(fd_rd), .fd_wr(fd_wr), .fd_ack(fd_ack), .fd_buff_addr(fd_buff_addr),
+    .fd_buff_dout(fd_buff_dout), .fd_buff_din(fd_buff_din), .fd_buff_wr(fd_buff_wr), .fd_busy(),
+    .crom_wr(dl_wr && dl_busy && dl_index == 8'd3), .crom_addr(dl_addr[11:0]), .crom_data(dl_data),
     .rom_wr(dl_wr && (rom_dl || cart_dl)),
     .rom_addr(cart_dl ? dl_addr[14:0] + 15'h1000 : dl_addr[14:0]), .rom_data(dl_data),
     .cart_end(cart_end),
@@ -148,7 +167,8 @@ module p2000t_sim (
     if (a >= 32'hE000) return int'(machine.bram[{machine.bank, a[12:0]}]);
     if (a >= 32'hA000) return int'(machine.xram[a[13:0] - 14'h2000]);
     if (a >= 32'h6000) return int'(machine.ram[a[13:0] - 14'h2000]);
-    if (a >= 32'h5000 && a < 32'h5800) return int'(machine.vram[a[10:0]]);
+    if (a >= 32'h5000 && a < 32'h5800) return int'(machine.vram.mem[a[10:0]]);
+    if (a >= 32'h5800 && a < 32'h6000) return int'(machine.aram.mem[a[10:0]]);
     if (a < 32'h5000) return int'(machine.rom[a[14:0]]);
     return 255;
   endfunction

@@ -63,6 +63,34 @@ static uint64_t uart_next = 0; static int uart_bit = -1; static int uart_byte = 
 static bool tape_wprot = false;
 static int rewind_at = -1;
 static std::string rom_path, cart_path, tape_path, outdir = "out", png_path, trace_path, stop_text, wav_path, ramdump_path;
+static bool model_m = false; static std::string charrom_path;
+// floppies: images served like hps_io (one 4 KB request per track)
+static bool disk_en = false, fd_wprot = false;
+static std::string fd_path[2];
+static std::vector<uint8_t> fd_img[2];
+static bool fd_dirty[2] = {false, false};
+static int sd_st = 0, sd_drv = 0, sd_k = 0, sd_sub = 0; static bool sd_write = false; static uint32_t sd_lba0 = 0;
+static long fd_reads = 0, fd_writes = 0;
+static void fd_service() {
+  if (sd_st == 0) {
+    for (int i = 0; i < 2; i++) if (((top->fd_rd | top->fd_wr) >> i) & 1) {
+      sd_drv = i; sd_write = (top->fd_wr >> i) & 1; sd_lba0 = top->fd_lba; sd_k = 0; sd_sub = 0;
+      top->fd_ack = 1 << i; sd_st = 1; if (sd_write) fd_writes++; else fd_reads++; return;
+    }
+    return;
+  }
+  size_t base = (size_t)sd_lba0 * 512;
+  std::vector<uint8_t>& im = fd_img[sd_drv];
+  if (!sd_write) {
+    if (sd_sub == 0) { top->fd_buff_addr = sd_k; top->fd_buff_dout = base + sd_k < im.size() ? im[base + sd_k] : 0; top->fd_buff_wr = 1; sd_sub = 1; }
+    else { top->fd_buff_wr = 0; sd_sub = 0; if (++sd_k == 4096) { top->fd_ack = 0; sd_st = 0; } }
+  } else {
+    if (sd_sub == 0) { top->fd_buff_addr = sd_k; sd_sub = 1; }
+    else if (sd_sub < 3) sd_sub++;
+    else { if (base + sd_k < im.size()) im[base + sd_k] = top->fd_buff_din; fd_dirty[sd_drv] = true; sd_sub = 0;
+           if (++sd_k == 4096) { top->fd_ack = 0; sd_st = 0; } }
+  }
+}
 static int run_frames = 0, every = 0, trace_from = 0, trace_to = 1 << 30, mem_size = 0;
 static std::set<int> shots, text_frames;
 static bool text_at_end = false, io_log = false, tape_log = false, tape_turbo = false, pc_layout = true;
@@ -133,7 +161,7 @@ static std::string screen_text() {
   std::string all;
   for (int y = 0; y < 24; y++) {
     std::string line;
-    for (int x = 0; x < 40; x++) {
+    for (int x = 0; x < (model_m ? 80 : 40); x++) {
       uint8_t c = mem_rd(0x5000 + y * 80 + x) & 0x7F;
       line += (c >= 0x20 && c < 0x7F) ? char(c) : ' ';
     }
@@ -254,6 +282,7 @@ static void tick() {
     }
     uart_prev = tx;
   }
+  if (disk_en) fd_service();
   top->clk = 0; top->eval();
 #if VM_TRACE
   if (vcd && frame >= vcd_from && frame <= vcd_to) vcd->dump(cycles * 2);
@@ -359,7 +388,12 @@ static void usage() {
        "  --trace FILE[:F1[:F2]]  Z80 trace in MAME tracelog format, frames F1..F2\n"
        "  --vcd FILE:F1:F2        VCD of frames F1..F2 (make vcd build)\n"
        "  --io-log                log I/O writes (frame, port, data)\n"
-       "  --wav FILE              beeper as 44.1 kHz mono WAV\n");
+       "  --wav FILE              beeper as 44.1 kHz mono WAV\n"
+       "  --model-m               P2000M (80-column video board)\n"
+       "  --disk                  extension board on (CTC + floppy controller; forces 80 KB)\n"
+       "  --fd1 FILE / --fd2 FILE drive 1 / 2 image (raw .dsk; implies --disk); written back to FILE.out\n"
+       "  --fd-wprot              the floppies are write protected\n"
+       "  --charrom FILE          P2000M character ROM (3 KB, boot2.rom)\n");
 }
 static std::pair<std::string, int> split_at(const std::string& s) {
   size_t p = s.rfind('@');
@@ -438,6 +472,12 @@ int main(int argc, char** argv) {
       vcd_path = s.substr(0, c); if (c != std::string::npos) sscanf(s.c_str() + c + 1, "%d:%d", &vcd_from, &vcd_to); }
     else if (a == "--io-log") io_log = true;
     else if (a == "--wav") wav_path = next();
+    else if (a == "--model-m") model_m = true;
+    else if (a == "--disk") disk_en = true;
+    else if (a == "--fd1") { fd_path[0] = next(); disk_en = true; }
+    else if (a == "--fd2") { fd_path[1] = next(); disk_en = true; }
+    else if (a == "--fd-wprot") fd_wprot = true;
+    else if (a == "--charrom") charrom_path = next();
     else { fprintf(stderr, "unknown option %s\n", a.c_str()); usage(); return 3; }
   }
   if (run_frames <= 0) { fprintf(stderr, "--frames N is required\n"); return 3; }
@@ -453,7 +493,9 @@ int main(int argc, char** argv) {
   if (!vcd_path.empty()) { fprintf(stderr, "--vcd needs the trace build (make vcd)\n"); return 3; }
 #endif
   top->reset = 1; top->use_ps2 = !paste_reqs.empty(); top->pc_layout = pc_layout; top->ps2_key = 0;
-  top->mem_size = mem_size; top->tape_rewind = 0; top->tape_eject = 0; top->tape_turbo = tape_turbo; top->tape_wprot = tape_wprot; top->ser_rxd = 1; top->ser_split = ser_split; top->ser_baud = uart_baud;
+  if (disk_en) mem_size = 3;
+  top->mem_size = mem_size; top->model_m = model_m; top->disk_en = disk_en; top->fd_wprot = fd_wprot;
+  top->fd_ack = 0; top->fd_buff_wr = 0; top->fd_mounted = 0; top->tape_rewind = 0; top->tape_eject = 0; top->tape_turbo = tape_turbo; top->tape_wprot = tape_wprot; top->ser_rxd = 1; top->ser_split = ser_split; top->ser_baud = uart_baud;
   for (int i = 0; i < 3; i++) top->key_matrix[i] = 0;
   for (int i = 0; i < 16; i++) tick();
   std::vector<uint8_t> rom = read_file(rom_path);
@@ -466,6 +508,12 @@ int main(int argc, char** argv) {
     download(2, c);
     printf("cartridge: %s, %zu bytes\n", cart_path.c_str(), c.size());
   }
+  for (int i = 0; i < 2; i++) if (!fd_path[i].empty()) {
+    fd_img[i] = read_file(fd_path[i]);
+    top->fd_size = fd_img[i].size(); top->fd_readonly = 0; top->fd_mounted = 1 << i; tick(); top->fd_mounted = 0; tick();
+    printf("drive %d: %s, %zu bytes\n", i + 1, fd_path[i].c_str(), fd_img[i].size());
+  }
+  if (!charrom_path.empty()) { std::vector<uint8_t> c = read_file(charrom_path); if (c.size() > 4096) c.resize(4096); download(3, c); }
   auto mount = [&]() {
     std::vector<uint8_t> t = read_file(tape_path);
     download(1, t);
@@ -515,6 +563,13 @@ int main(int argc, char** argv) {
     bool io = !top->cpu_iorq_n && top->cpu_m1_n && !top->cpu_wr_n;
     if (io_log && io && !prev_io) printf("f%d io W %02X <- %02X\n", frame, top->cpu_a & 0xFF, top->cpu_do);
     prev_io = io;
+    {   // reads of the FDC (8C/8D) and CTC, with the data the CPU took
+      static bool prev_rd = false; static uint8_t rd_port = 0, rd_data = 0;
+      bool rd = !top->cpu_iorq_n && top->cpu_m1_n && !top->cpu_rd_n;
+      if (rd) { rd_port = top->cpu_a & 0xFF; rd_data = top->cpu_di; }
+      if (io_log && !rd && prev_rd && rd_port >= 0x88 && rd_port <= 0x8D) printf("f%d io R %02X -> %02X\n", frame, rd_port, rd_data);
+      prev_rd = rd;
+    }
 
     if (wav) { wav_acc += 44100; if (wav_acc >= CLK_HZ) { wav_acc -= CLK_HZ;
       int16_t s = top->beeper ? 8000 : -8000; fwrite(&s, 2, 1, wav); wav_samples++; } }
@@ -611,6 +666,11 @@ int main(int argc, char** argv) {
 #if VM_TRACE
   if (vcd) { vcd->close(); }
 #endif
+  for (int i = 0; i < 2; i++) if (fd_dirty[i]) {
+    std::string o = fd_path[i] + ".out"; FILE* f = fopen(o.c_str(), "wb");
+    if (f) { fwrite(fd_img[i].data(), 1, fd_img[i].size(), f); fclose(f); printf("drive %d written to %s\n", i + 1, o.c_str()); }
+  }
+  if (disk_en) printf("floppy: %ld track reads, %ld track writes\n", fd_reads, fd_writes);
   printf("done: %d frames, %llu cycles, last frame %dx%d\n", frame, (unsigned long long)cycles, last_w, last_h);
   wav_close();
   delete top;

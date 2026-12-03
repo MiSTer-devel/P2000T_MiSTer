@@ -31,6 +31,7 @@ Put these in `games/P2000T/`:
 |---|---|---|
 | `boot0.rom` (or `boot.rom`) | monitor ROM, 4 KB (MAME `p2000.rom`) | 650784a3 |
 | `boot1.rom` | the cartridge in slot 1: BASIC-NL 1.1, 16 KB (MAME `basic.rom`) | 9d9d38f9 |
+| `boot2.rom` | P2000M only: the 80-column character ROM, 3 KB (ifilot p2000m-emulator `p2000m_charrom_upper.bin` + `p2000m_charrom_lower.bin`, joined in that order) | ba30c0ec |
 
 `boot.rom` may also be the two joined (20 KB: `cat p2000.rom basic.rom >
 boot.rom`). Without a cartridge the monitor waits for a tape.
@@ -40,22 +41,27 @@ boot.rom`). Without a cartridge the monitor waits for a tape.
 | Row | Page | Values | Notes |
 |---|---|---|---|
 | Tape | top | `.cas` | the MDCR (slot S0: recordings are written back to the file); every mount starts rewound |
+| Drive 1, Drive 2 | top (Disk drives On) | `.dsk` | floppy images (raw sector dumps); written back as programs save |
 | Cartridge | top | `.bin`/`.rom` | slot 1 (1000-4FFF); resets the machine |
 | Load ROM | top | `.rom`/`.bin` | monitor (4 KB) or monitor + cartridge (20 KB); resets |
+| Model | top | P2000T, P2000M | P2000M: 80 x 24 monochrome video board (needs `boot2.rom`) |
 | Memory | top | 32 KB (default), 16 KB, 40 KB, 80 KB | 16 KB: RAM 6000-9FFF; 32 KB: + A000-DFFF; 40 KB: + E000-FFFF; 80 KB: E000 is six 8 KB banks (`OUT (94h),n`) |
+| Disk drives | top | Off, On | the extension board's floppy controller and CTC; On forces 80 KB |
 | Tape speed | P1 Machine | 6x, Normal | CPU and tape 6x while the motor runs (also when saving); taken at each motor start |
 | Write protect tape | P1 Machine | Off, On | On: `CSAVE` stops with "Geen stopje", as with the tab broken out |
 | Serial | P1 Machine | Direct, Viditel 1200/75 | see Serial port |
+| Write protect disks | P1 Machine (Disk drives On) | Off, On | |
 | UART mode | MiSTer menu | | the serial port's connection (Modem for the internet); speeds 1200, 9600, 4800, 2400, 300 |
 | Rewind tape | P1 Machine | button | |
 | Eject tape | P1 Machine | button | empties the deck until the next mount, so a reset gives plain BASIC |
 | Aspect ratio, Scale, Scandoubler Fx | P2 Video | standard | |
+| P2000M monitor | P2 Video | Green, Amber, White | phosphor colour |
 | Tape overlay | P2 Video | On, Off | status bar while the deck moves, `TYPE CLOAD ↵` while a fresh tape waits |
 | Keyboard | P3 Input | PC (US), Positional | see below |
 | Joysticks | P3 Input | 1 Arrows 2 Keypad, 1 Keypad 2 Arrows | see below |
 | Tape audio | P4 Audio | Off, On | the tape's read clock while the deck moves |
 
-Memory waits for **Apply and reset**; the others act at once.
+Model, Memory and Disk drives wait for **Apply and reset**; the others act at once.
 
 ## Loading a tape
 
@@ -172,6 +178,53 @@ as a live service.
 - **RS232 load & save**, **Telex ontvanger**, **RTTY** and the telesoftware
   programs in `cassettes/Telecom/` use the same port.
 
+## P2000M
+
+**Model = P2000M** is the office model: the same CPU board, monitor ROM and
+keyboard, with a separate video board for an 80 x 24 monochrome monitor
+(8 x 12 dots per character, 12 MHz, 50 Hz) instead of the SAA5050 teletext
+chip. Each character has 4 attribute bits in a second RAM at 5800-5FFF
+(graphic, underline, blink, inverse); bit 7 of a character is the cursor,
+a blinking underline. The monitor ROM finds the attribute RAM by itself and
+centres its start-up text for 80 columns. Put the character ROM in
+`games/P2000T/boot2.rom` (see Files).
+
+BASIC and the cartridges run (80-column programs such as screentest and
+the Philips maintenance cartridge use the full width); teletext programs
+show their control codes as blanks and their mosaics as letters, as on a
+real P2000M. Its main software, CP/M and Philips Disk BASIC, needs **Disk
+drives** (below). The tape drive is kept (MAME does the same; whether every
+P2000M had one is disputed).
+
+## Disk drives
+
+**Disk drives = On** fits the Philips extension board: a µPD765 floppy
+controller (ports 8C-8F, control at 90h), a Z80 CTC (88-8B) that takes over
+the interrupts (the monitor then runs in IM 2), and the 80 KB memory it
+needs (bank 1 at E000 holds the DOS). Two drives, **Drive 1** and **Drive 2**
+in the OSD, take raw `.dsk` images: 16 sectors of 256 bytes per track, the
+geometry from the size (143 360 bytes = 35 tracks single sided, 163 840 =
+40 SS, 286 720 = 35 double sided, 327 680 = 40 DS, 655 360 = 80 DS). What a
+program writes goes back into the image file.
+
+There is no disk ROM: at power-on the monitor itself loads two tracks from
+drive 1 when the cartridge asks for a DOS (BASIC-NL 1.1 and the disk BASIC
+cartridges do). With no disk in the drive the board reports "not ready" and
+the machine starts normally.
+
+| Disk | Cartridge | How |
+|---|---|---|
+| Philips Disk BASIC 1.6 UK (`diskbasic_1.6uk.dsk`, 35 SS) | `Basic-24.bin` (P2306 24K Disk BASIC) | starts by itself: answer the two questions (↵); `SYSTEM B` for drive 2, then `FILES`, `LOAD"name"`, `SAVE"name"` |
+| VOLORG (`volorg.dsk`, data disk) | Disk BASIC in drive 1 | `SYSTEM B` ↵, `RUN"VOLORG"` ↵: the P2000 Disk Utility |
+| JWSDOS 5.0 (`jws-sytem.dsk`, 40 DS) | BASIC-NL 1.1 | `DEFUSR=5:?USR(0)` ↵: JWS DISK SYSTEM and the Utilities II menu (format, copy, Tetris, ...) |
+
+The disk images are in p2000t/software (`disks/`). To save, put a **copy**
+of `releases/Blank disk.dsk` (35 tracks, single sided, all zero) in drive 2:
+Disk BASIC's `SYSTEM B`, `SAVE"name"`, `FILES`, `LOAD"name"` work on it as
+it is. `FILES` on the Disk BASIC system disk itself gives "Disk I/O error":
+that disk has no directory (and `SAVE` refuses `volorg.dsk`, whose first
+entry starts like a system disk).
+
 ## Keyboard
 
 - **PC (US)**: keys type what is printed on a US keyboard; symbols the P2000
@@ -223,14 +276,19 @@ scroll register (first column, bit 7 blanks the display).
 | MDCR | `rtl/p2000_mdcr.sv` | MAME `p2000t_cas.cpp` / `mdcr.cpp`, monitor `Cassette.asm` |
 | keyboard | `rtl/p2000_keyboard.sv` | MAME KEY.0-9 |
 | tape overlay | `rtl/p2000_tape_overlay.sv` | VG5000 / SVI-328 cores |
+| P2000M video | `rtl/p2000m_video.sv` | Field Support Manual §3.2, ifilot p2000m video measurements (`docs/p2000m-spec.md`) |
+| floppy controller, CTC | `rtl/p2000_fdc.sv`, `rtl/p2000_ctc.sv` | Field Support Manual §3.3, M2200 manual, monitor / JWSDOS / PDOS disassemblies (`docs/disk-spec.md`) |
 
 The 20 ms interrupt: the SAA5020's DEW window sets a latch while port 10h
 bit 6 (KBIEN) is 1; writing KBIEN = 0 clears it (the monitor's keyscan at
-0038h does 00 then 40h). IM 1. There is no CTC, so the monitor's `initkey`
-test stays in IM 1.
+0038h does 00 then 40h). IM 1. Without the disk board there is no CTC, so the monitor's `initkey`
+test stays in IM 1; with it the tick clocks CTC channel 3 and the monitor
+uses IM 2.
 
 Not modelled: the black glitches the real video shows when the CPU and the
-display fetch collide; the P2000M (80 columns); printer, serial, floppy.
+display fetch collide (and the P2000M's video wait states); the P2000M CP/M
+co-board and ifilot's SD-card cartridge; a printer (LPRINT goes to the
+serial port).
 
 ## Simulator
 

@@ -38,4 +38,18 @@ check vid_tx    "uart tx:123\*_" --frames 1500 --mem 32 --turbo --tape "../softw
 check vid_cr    "uart tx:AT<0D>ATDT<0D>$" --frames 1700 --mem 32 --turbo --tape "../software/downloads/p2000t_software/cassettes/Telecom/Viditel terminal 3.2.cas" --ser-split --type 'AT@1100' --key enter@1150:4 --type 'ATDT@1200' --key enter@1290:4   # Return = CR LF, the LF dropped for the modem
 check vid_rx    "^|HELLO FROM MISTER" --frames 1600 --mem 32 --turbo --tape "../software/downloads/p2000t_software/cassettes/Telecom/Viditel terminal 3.2.cas" --ser-split --uart-send '\fHELLO FROM MISTER@1150'   # 8N1 in, parity added for the terminal
 check vid_rx96  "^|HELLO AT 9600" --frames 1600 --mem 32 --turbo --tape "../software/downloads/p2000t_software/cassettes/Telecom/Viditel terminal 3.2.cas" --ser-split --uart-baud 9600 --uart-send '\fHELLO AT 9600@1150'   # faster UART, buffered
+M="--model-m --charrom $R/p2000m_char.rom"
+check m_boot    "39542 bytes vrij" --frames 250 --mem 80 $M   # P2000M: 80 columns, attribute RAM found by the monitor
+check m_print   "^|HELLO P2000M!"  --frames 450 --mem 80 $M --type 'PRINT "HELLO P2000M!"\n@200'
+check m_screen  "crc 79B19740"     --frames 150 --mem 80 $M --cart ../refs/emulators/ifilot_p2000m-emulator/assets/software/cartridges/screentest.bin   # 80 x 24 ruler + inverse box, pixel exact
+D=../refs/emulators/Prefsmaster_MMulator/assets/Disks
+mkdir -p $OUT/fd && cp $D/diskbasic_1.6uk.dsk $D/volorg.dsk $D/jws-sytem.dsk $D/empty-jws.dsk $OUT/fd/
+DB="--cart $R/cartridges/Basic-24.bin --fd1 $OUT/fd/diskbasic_1.6uk.dsk"
+check disk_none "^| 36"           --frames 400 --disk --type 'PRINT 12*3\n@250'   # board in, no disk: the boot gives up through /FNR, keyboard on CTC ch3
+check disk_basic "27568 Bytes free" --frames 850 $DB --type '\n@620' --type '\n@700'   # Philips Disk BASIC 1.6 UK from drive 1
+check disk_files "^|VOLORG  .BAS  VOLINFO .BAS" --frames 1450 $DB --fd2 $OUT/fd/volorg.dsk --type '\n@620' --type '\n@700' --type 'SYSTEM B\n@950' --type 'FILES\n@1150'   # Read Data + TC, R = EOT
+check disk_volorg "D I S K    U T I L I T Y" --frames 1900 $DB --fd2 $OUT/fd/volorg.dsk --type '\n@620' --type '\n@700' --type 'SYSTEM B\n@950' --type 'RUN"VOLORG"\n@1150'
+head -c 143360 /dev/zero > $OUT/fd/blank.dsk
+check disk_save "^|FROM DISK 42"  --frames 2300 $DB --fd2 $OUT/fd/blank.dsk --type '\n@620' --type '\n@700' --type 'SYSTEM B\n@950' --type '10 PRINT "FROM DISK";6*7\nSAVE"HELLO"\n@1100' --type 'NEW\nLOAD"HELLO"\n@1700' --type 'RUN\n@2000'   # Write Data (TC mid-sector), then read back
+check jws_index "Tetris"          --frames 1100 --fd1 $OUT/fd/jws-sytem.dsk --type 'DEFUSR=5:?USR(0)\n@300' --key enter@800:4   # JWSDOS 5.0, 40 tracks double sided
 check tape_1x   "Hoeveel spookjes" --frames 1100 --mem 32 --tape $OUT/cas/Pacman.cas
