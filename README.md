@@ -8,17 +8,20 @@ this core.
 
 Status: tested on MiSTer hardware: HDMI (all aspect and scale modes) and
 15 kHz analogue output, Scandoubler Fx, BASIC, OSD, keyboard, cartridges,
-tape loading (normal and 6x turbo), saving to tape (CSAVE) and the tape
-overlay. All 484 tapes of
-the p2000t/software and MAME collections reach their title, menu or first
-prompt at 32 KB (80 KB for RDOS and Diag-Computrol), except programs for
-hardware the core lacks (JWS disk interface, modem). Same behaviour in the
-Verilator simulator (`make -C verilator test`).
+joysticks, tape loading (normal and 6x turbo), saving to tape (CSAVE) and
+the tape overlay; the serial port (Viditel terminal to Telstar), the
+P2000M (80 columns), Philips disk drives (Disk BASIC) and the CP/M
+co-board (Philips MCPM, F. Nater's CP/M with the RAM disk). All 484 tapes
+of the p2000t/software and MAME collections reach their title, menu or
+first prompt at 32 KB (80 KB for RDOS and Diag-Computrol), except programs
+for hardware the core lacked when they were checked (JWS disk interface,
+modem). Same behaviour in the Verilator simulator (`make -C verilator
+test`).
 
 ## Installation
 
 Copy `releases/P2000T_<date>.rbf` to `_Computer/` on the SD card and the
-two ROMs below to `games/P2000T/`. Tapes (`.cas`) and cartridges (`.bin`)
+ROMs below to `games/P2000T/`. Tapes (`.cas`) and cartridges (`.bin`)
 go anywhere under `games/P2000T/`; most P2000T software is collected at
 https://github.com/p2000t/software. To save programs, put a copy of
 `releases/Blank tape.cas` there too (see Saving to tape).

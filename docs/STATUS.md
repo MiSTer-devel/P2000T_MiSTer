@@ -1,5 +1,18 @@
 # P2000T core status
 
+## 2026-12-03: release P2000T_20261203 (build 19)
+
+- mister14 smoke test of the T features after the block RAM change
+  (build 14): Pacman.cas at 6x (CLOAD, RUN) and at normal speed, loaded
+  again by BASIC at a reset after Rewind, with the overlay; Eject + reset
+  gives plain BASIC; `10 PRINT "MISTER";6*7` + `CSAVE "T"` on a copy of
+  Blank tape.cas is in the file on the SD card, and after a core reload
+  CLOAD / LIST / RUN prints `MISTER 42`; Fraxxon (joystick) cartridge:
+  Left starts, Space fires, the arrows move the ship.
+- `releases/P2000T_20261203.rbf` (SHA-256 65f8f4b5...). New since
+  P2000T_20261202 (build 10): serial port and Viditel adapter, P2000M,
+  Philips disk drives, CP/M co-board and RAM disk.
+
 ## 2026-12-03: RAM disk cleared at power-on (build 19)
 
 - Build 18 on mister14: OSD Memory row and CP/M co-board row correct; MCPM
@@ -287,8 +300,8 @@ play beyond the first screen, multi-file tapes that load a second program.
 
 ### To do
 
-- Hardware: 15 kHz analogue output (tape audio and HDMI aspect done 2026-11-24).
-- Tape saving (CSAVE): WDA/WDC decoding into the image, an `S` slot to write
-  the .cas back.
-- Sweep the p2000t/software corpus; check games that need 40/80 KB.
-- CPU/video collision glitches (cosmetic), P2000M (80 columns), printer.
+- Hardware: 15 kHz analogue output with the P2000M and the new features.
+- Sweep the p2000t/software corpus for disk and CP/M software; check games
+  that need 40/80 KB.
+- CPU/video collision glitches (cosmetic); P2000M video wait states (port
+  70 DISAS); SD cartridge.
