@@ -67,6 +67,11 @@ boot.rom`). Without a cartridge the monitor waits for a tape.
 
 Model, Memory, Disk drives and CP/M co-board wait for **Apply and reset**; the others act at once.
 
+Settings last until the core is unloaded. To keep them (for example Disk
+drives and CP/M co-board On), choose **Save settings** on the MiSTer system
+page (Right from the main OSD page); they go to `config/P2000T.CFG` and come
+back at the next core load.
+
 ## Loading a tape
 
 Mount the `.cas` and type `CLOAD` ↵ in BASIC; the program starts by itself.
@@ -242,7 +247,7 @@ opens one of seven more 16 KB banks at 4000-7FFF (`LD A,81h|(n<<3)`,
 DDR3.
 
 Set Model = P2000M, Disk drives = On, CP/M co-board = On, Apply and reset,
-then mount the pair below. The cartridges and disks come from
+then mount the pair below (Save settings keeps the three for next time). The cartridges and disks come from
 [ifilot/p2000m-emulator](https://github.com/ifilot/p2000m-emulator)
 (`assets/software/`); rename the disk `.bin` files to `.dsk`.
 

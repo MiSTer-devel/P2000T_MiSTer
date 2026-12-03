@@ -12,6 +12,10 @@
 - `releases/P2000T_20261203.rbf` (SHA-256 65f8f4b5...). New since
   P2000T_20261202 (build 10): serial port and Viditel adapter, P2000M,
   Philips disk drives, CP/M co-board and RAM disk.
+- OSD settings: kept only through MiSTer's Save settings (system page,
+  `config/P2000T.CFG`); checked on mister14 with a kvms `load-core` of the
+  release: Disk drives On came back, BASIC 39542 bytes (80 KB). README OSD
+  section notes it.
 
 ## 2026-12-03: RAM disk cleared at power-on (build 19)
 
