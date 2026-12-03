@@ -246,7 +246,12 @@ then mount the pair below. The cartridges and disks come from
 | CP/M | Cartridge | Drive 1 | How |
 |---|---|---|---|
 | Philips MCPM 2.2 (56K, BIOS 3.1) | `mcpm.bin` | `mcpm_system.bin` | `BOOT:` ↵, then `A>`: `DIR`, `STAT`, `PIP`, `ED`, `DDT`, `ASM`; A: is the floppy |
-| NBIOS / P2DOS / ZCPR2 (F. Nater, Seeters) | `cpm_nater.bin` | `cpm_seeters_system.bin` | boots to `A>`; A: is the RAM disk (empty after loading the core) |
+| NBIOS / P2DOS / ZCPR2 (F. Nater, Seeters) | `cpm_nater.bin` | `cpm_seeters_system.bin` | boots to `A>`; A: is the RAM disk, B: the floppy |
+
+The RAM disk is cleared (formatted empty) when the core loads or the
+co-board is switched on; a reset keeps it, as on the real card. Nater's
+NBIOS maps the floppy differently from MCPM, so programs on the Seeters
+disk (B:) do not load ("Bad sector"); ifilot's emulator notes the same.
 
 ## Keyboard
 

@@ -1,5 +1,24 @@
 # P2000T core status
 
+## 2026-12-03: RAM disk cleared at power-on (build 19)
+
+- Build 18 on mister14: OSD Memory row and CP/M co-board row correct; MCPM
+  boots, DIR, SAVE 4 TEST.COM (STAT 93k), DDT bank test 55 AA 33; Nater
+  boots, but A: (RAM disk) showed a garbage entry, SAVE then "No File".
+  Direct port test (DDT: write 11 22 33 44 to page 0, read back) was fine.
+- Cause: NBIOS formats a directory page only if its first byte is not E5
+  and not a plausible entry (cartridge 143Dh); leftover DDR3 data at page 1
+  passed. `rtl/p2000_ramdisk.sv` now fills the 256 KB with E5 when the
+  board is switched on (core load or OSD), a reset keeps it.
+- Sim DDR3 model: random leftover contents, page 1 a stale entry, random
+  waitrequest, 30-clock read latency. Old RAM disk: "Full" / "No File";
+  new: SAVE / DIR shows X.COM.
+- Build 19 on mister14: Nater DIR "No File" on the empty RAM disk, SAVE 2
+  X.COM and SAVE 20 BIG.COM listed; after a reset (cartridge reloaded) DIR
+  still lists both. Sim regression 35/35.
+- Nater "Bad sector" on B: (Seeters disk programs): NBIOS's floppy mapping
+  differs from the MCPM layout of that image (ifilot notes the same).
+
 ## 2026-12-02: CP/M co-board, RAM disk (build 18)
 
 - Hardware test of builds 16/17 on mister14: P2000M boots and types, Disk

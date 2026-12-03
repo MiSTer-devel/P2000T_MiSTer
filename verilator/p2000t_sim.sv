@@ -142,7 +142,9 @@ module p2000t_sim (
   p2000_keyboard keyboard (.clk(clk), .reset(reset), .pc_layout(pc_layout), .ps2_key(ps2_key),
                            .matrix(ps2_matrix));
 
-  // DDR3 model for the RAM disk: 256 KB at 3000_0000, read data 4 clocks later
+  // DDR3 model for the RAM disk: 256 KB at 3000_0000. Like the real port it
+  // starts with leftover data, holds waitrequest (busy) at random and returns
+  // read data some 30 clocks after the read is accepted.
   wire [28:0] ddr_addr;
   wire        ddr_rd, ddr_we;
   wire [63:0] ddr_din;
@@ -150,16 +152,25 @@ module p2000t_sim (
   logic [63:0] ddr_dout = 64'd0;
   logic        ddr_dout_ready = 1'b0;
   logic [63:0] ddr_mem [0:32767];
-  logic [3:0]  ddr_lat = 4'd0;
+  logic [5:0]  ddr_lat = 6'd0;
   logic [14:0] ddr_ra = 15'd0;
-  initial for (int i = 0; i < 32768; i++) ddr_mem[i] = 64'd0;
+  logic [15:0] ddr_lfsr = 16'hACE1;
+  wire         ddr_busy = ddr_lfsr[0] | ddr_lfsr[3];
+  // page 1 (the first directory page NBIOS checks) looks like a used entry
+  initial begin
+    for (int i = 0; i < 32768; i++) ddr_mem[i] = {$urandom, $urandom};
+    for (int i = 32; i < 64; i++) ddr_mem[i] = 64'h4141414141414100;
+  end
   always_ff @(posedge clk) begin
+    ddr_lfsr <= {ddr_lfsr[14:0], ddr_lfsr[15] ^ ddr_lfsr[13] ^ ddr_lfsr[12] ^ ddr_lfsr[10]};
     ddr_dout_ready <= 1'b0;
-    if (ddr_we) for (int i = 0; i < 8; i++) if (ddr_be[i]) ddr_mem[ddr_addr[14:0]][i*8 +: 8] <= ddr_din[i*8 +: 8];
-    if (ddr_rd) begin ddr_lat <= 4'd4; ddr_ra <= ddr_addr[14:0]; end
+    if ((ddr_rd || ddr_we) && !ddr_busy && ddr_addr[28:15] != 14'h0C00)
+      $display("ddr: address %h outside the RAM disk", ddr_addr);
+    if (ddr_we && !ddr_busy) for (int i = 0; i < 8; i++) if (ddr_be[i]) ddr_mem[ddr_addr[14:0]][i*8 +: 8] <= ddr_din[i*8 +: 8];
+    if (ddr_rd && !ddr_busy) begin ddr_lat <= 6'd30; ddr_ra <= ddr_addr[14:0]; end
     else if (ddr_lat != 0) begin
-      ddr_lat <= ddr_lat - 4'd1;
-      if (ddr_lat == 4'd1) begin ddr_dout <= ddr_mem[ddr_ra]; ddr_dout_ready <= 1'b1; end
+      ddr_lat <= ddr_lat - 6'd1;
+      if (ddr_lat == 6'd1) begin ddr_dout <= ddr_mem[ddr_ra]; ddr_dout_ready <= 1'b1; end
     end
   end
 
@@ -169,7 +180,7 @@ module p2000t_sim (
     .fd_mounted(fd_mounted), .fd_readonly(fd_readonly), .fd_size(fd_size), .fd_wprot(fd_wprot),
     .fd_lba(fd_lba), .fd_rd(fd_rd), .fd_wr(fd_wr), .fd_ack(fd_ack), .fd_buff_addr(fd_buff_addr),
     .fd_buff_dout(fd_buff_dout), .fd_buff_din(fd_buff_din), .fd_buff_wr(fd_buff_wr), .fd_busy(),
-    .ddr_busy(1'b0), .ddr_addr(ddr_addr), .ddr_rd(ddr_rd), .ddr_we(ddr_we), .ddr_din(ddr_din),
+    .ddr_busy(ddr_busy), .ddr_addr(ddr_addr), .ddr_rd(ddr_rd), .ddr_we(ddr_we), .ddr_din(ddr_din),
     .ddr_be(ddr_be), .ddr_dout(ddr_dout), .ddr_dout_ready(ddr_dout_ready),
     .crom_wr(dl_wr && dl_busy && dl_index == 8'd3), .crom_addr(dl_addr[11:0]), .crom_data(dl_data),
     .rom_wr(dl_wr && (rom_dl || cart_dl)),
